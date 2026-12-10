@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowRight, Plus, Search } from "lucide-react";
+import { ArrowRight, BadgeCheck, CalendarRange, Link2, Percent, Plus, Search, ShieldCheck, UserCheck, Users, Vote } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -7,6 +7,7 @@ import { drepId } from "@scriven";
 
 import { DigitCells } from "../components/DigitCells";
 import { Mark } from "../components/Mark";
+import { Chip } from "../components/visual";
 import { ButtonLink, inputClass, Notice } from "../components/ui";
 import { ada, NETWORK, short } from "../lib/format";
 import { useAsync, useNow } from "../lib/hooks";
@@ -36,10 +37,10 @@ export function Vaults() {
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
           <h1 className="font-display text-[clamp(2rem,4vw,3rem)] font-semibold tracking-[-0.03em]">Cheque book</h1>
-          <p className="mt-2 max-w-[60ch] text-muted">
-            Every Scriven vault on {NETWORK}, read from launch transactions on chain. Open one to verify it, fund it,
-            or close it.
-          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Chip icon={Link2}>Read from {NETWORK}</Chip>
+            <Chip icon={ShieldCheck}>Verify before you fund</Chip>
+          </div>
         </div>
         <ButtonLink to="/launch" variant="ghost">
           <Plus className="h-4 w-4" aria-hidden /> Launch a vault
@@ -77,12 +78,8 @@ export function Vaults() {
         )}
         {!loading && !error && data?.length === 0 && (
           <div className="flex flex-col items-start gap-4 rounded-[14px] border border-dashed border-line-strong p-8">
-            <Mark size={36} />
-            <p className="font-display text-xl font-semibold">The cheque book is empty.</p>
-            <p className="max-w-[52ch] text-muted">
-              No launch transaction on {NETWORK} carries a Scriven record yet. A DRep with a CIP-95 wallet can launch the
-              first vault in a few minutes.
-            </p>
+            <Mark size={44} draw />
+            <p className="font-display text-xl font-semibold">No vaults yet</p>
             <ButtonLink to="/launch">Launch a vault</ButtonLink>
           </div>
         )}
@@ -102,17 +99,21 @@ export function Vaults() {
               >
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 text-sm">
-                    <span className={`h-2 w-2 rounded-full ${PHASE_DOT[phase]}`} aria-hidden />
-                    <span className="font-display font-medium">{PHASE_LABEL[phase]}</span>
+                    <span className={`h-2 w-2 rounded-full ${v.unreadable ? "bg-line-strong" : PHASE_DOT[phase]}`} aria-hidden />
+                    <span className="font-display font-medium">{v.unreadable ? "State unavailable, open to retry" : PHASE_LABEL[phase]}</span>
                     <span className="font-mono text-xs text-muted">No. {short(v.id, 8, 6)}</span>
                   </p>
-                  <p className="mt-2 truncate font-mono text-sm text-muted">
-                    Pays DRep {short(drepId(t.drep.hash, t.drep.kind === "script"), 10, 6)}, {ada(t.perVote)} ADA per vote
+                  <p className="mt-2 flex items-center gap-1.5 truncate font-mono text-sm text-muted">
+                    <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    {short(drepId(t.drep.hash, t.drep.kind === "script"), 10, 6)}
                   </p>
-                  <p className="mt-1 text-sm text-muted">
-                    Term {new Date(t.termStart).toLocaleDateString()} to {new Date(t.termEnd).toLocaleDateString()},{" "}
-                    {v.vault?.funders.length ?? 0} funders, {v.vault?.paid.length ?? 0} actions paid
-                  </p>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    <Chip icon={Vote}>{ada(t.perVote)} ADA / vote</Chip>
+                    <Chip icon={Users}>{v.vault?.funders.length ?? 0}</Chip>
+                    <Chip icon={BadgeCheck}>{v.vault?.paid.length ?? 0} paid</Chip>
+                    <Chip icon={CalendarRange}>{new Date(t.termStart).toLocaleDateString()} to {new Date(t.termEnd).toLocaleDateString()}</Chip>
+                    {t.protocolFee && <Chip icon={Percent}>{t.protocolFee.bps / 100}%</Chip>}
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <DigitCells value={ada(v.vault?.lovelace ?? 0)} size="sm" />

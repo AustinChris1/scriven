@@ -1,3 +1,4 @@
+import { Users, Vote } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { ada, NETWORK } from "../lib/format";
@@ -13,7 +14,7 @@ export default function LiveBook() {
       <div className="mx-auto max-w-6xl px-5 py-24">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <h2 className="max-w-[22ch] text-balance font-display text-[clamp(1.9rem,3.6vw,2.75rem)] font-semibold leading-[1.08] tracking-[-0.03em]">
-            Every vault is listed from the chain itself.
+            Live from the chain.
           </h2>
           <p className="font-display text-muted">
             {loading ? (
@@ -37,18 +38,18 @@ export default function LiveBook() {
             >
               <p className="font-mono text-xs text-muted">No. {v.id.slice(0, 10)}</p>
               <p className="mt-3 font-display text-2xl font-semibold tnum">{ada(v.vault?.lovelace ?? 0)} ADA</p>
-              <p className="mt-1 text-sm text-muted">
-                {ada(v.deployment.terms.perVote)} ADA per vote, {PHASE_LABEL[phaseOf(v.deployment, v.vault, now)].toLowerCase()}
+              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+                <span className="inline-flex items-center gap-1"><Vote className="h-3.5 w-3.5" aria-hidden /> {ada(v.deployment.terms.perVote)} / vote</span>
+                <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" aria-hidden /> {v.vault?.funders.length ?? 0}</span>
+                <span>{v.unreadable ? "State unavailable" : PHASE_LABEL[phaseOf(v.deployment, v.vault, now)]}</span>
               </p>
             </Link>
           ))}
           {!loading && !error && (data?.length ?? 0) === 0 && (
             <div className="rounded-[12px] border border-dashed border-line-strong p-6 text-muted md:col-span-3">
-              No vault has been launched on {NETWORK} yet.{" "}
               <Link to="/launch" className="text-fg underline">
-                Launch the first one
+                Launch the first vault
               </Link>
-              .
             </div>
           )}
         </div>

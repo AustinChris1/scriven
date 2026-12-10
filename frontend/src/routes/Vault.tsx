@@ -1,6 +1,40 @@
 import { deserializeAddress, type TxWallet } from "@meshsdk/core";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, Check, Download, Loader2, RefreshCw, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  BadgeCheck,
+  Check,
+  CircleDollarSign,
+  Coins,
+  Cpu,
+  Download,
+  Flame,
+  Gauge,
+  HandCoins,
+  Hourglass,
+  KeyRound,
+  Landmark,
+  Link2,
+  Loader2,
+  Lock,
+  type LucideIcon,
+  MinusCircle,
+  PenLine,
+  Percent,
+  Receipt,
+  RefreshCw,
+  ShieldCheck,
+  ThumbsDown,
+  ThumbsUp,
+  Timer,
+  Undo2,
+  Unplug,
+  UserX,
+  Users,
+  Vote,
+  Wallet,
+  X,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 
@@ -22,6 +56,8 @@ import {
 
 import { Cheque, type ChequeState } from "../components/Cheque";
 import { ConnectButton } from "../components/Header";
+import { Mark } from "../components/Mark";
+import { Bar, Chip, Item, PHASE_ICON, Reveal, Stagger, TermTimeline } from "../components/visual";
 import { TxStatus } from "../components/TxStatus";
 import { Button, Field, inputClass, Notice } from "../components/ui";
 import { ADA, ada, ctx, explorer, provider, short } from "../lib/chain";
@@ -31,12 +67,14 @@ import { activeProposals, drepRegistered, GOV_TYPE_LABEL, loadVault, type Phase,
 import { type Connected, useWallet } from "../lib/wallet";
 
 type Tab = "fund" | "vote" | "close" | "verify";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "fund", label: "Fund" },
-  { id: "vote", label: "Vote and claim" },
-  { id: "close", label: "Close" },
-  { id: "verify", label: "Verify" },
+const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
+  { id: "fund", label: "Fund", icon: Coins },
+  { id: "vote", label: "Vote and claim", icon: Vote },
+  { id: "close", label: "Close", icon: Undo2 },
+  { id: "verify", label: "Verify", icon: ShieldCheck },
 ];
+
+const CHOICE_ICON: Record<VoteChoice["vote"], LucideIcon> = { yes: ThumbsUp, no: ThumbsDown, abstain: MinusCircle };
 
 const asTxWallet = (w: Connected) => w.api as unknown as TxWallet;
 
@@ -53,7 +91,7 @@ function until(ms: number): string {
 function NeedWallet({ children }: { children?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-line px-3.5 py-3 text-sm text-muted">
-      <span className="flex-1">{children ?? "Connect a wallet to continue."}</span>
+      <span className="flex-1">{children ?? "Connect a wallet"}</span>
       <ConnectButton />
     </div>
   );
@@ -69,15 +107,17 @@ function FundPanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: V
   const mine = wallet ? vault.funders.find((f) => f.address === wallet.address) : undefined;
 
   if (phase !== "funding") {
-    return <Notice>Funding closed when the pay term opened on {new Date(d.terms.termStart).toLocaleString()}.</Notice>;
+    return <Notice icon={Lock}>Funding closed {new Date(d.terms.termStart).toLocaleString()}</Notice>;
   }
+  const presets = [...new Set([min, 10, 25, 50].filter((v) => v >= min))];
   return (
     <div className="grid gap-5">
-      <p className="text-muted">
-        Your deposit is credited to the address that signs. At close you get back your share of whatever the DRep has not
-        earned.
-      </p>
-      <Field label="Deposit, ADA" hint={`Minimum ${min} ADA. Funding closes in ${until(d.terms.termStart - Date.now())}.`}>
+      <div className="flex flex-wrap gap-2">
+        <Chip icon={PenLine}>Credited to your signature</Chip>
+        <Chip icon={Undo2}>Unearned share refunded</Chip>
+        <Chip icon={Timer} tone="accent">Closes in {until(d.terms.termStart - Date.now())}</Chip>
+      </div>
+      <Field label="Deposit, ADA" icon={Coins} hint={`Min ${min} ADA`}>
         <input
           inputMode="decimal"
           value={amount}
@@ -86,11 +126,19 @@ function FundPanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: V
           aria-invalid={!valid}
         />
       </Field>
-      {mine && (
-        <p className="text-sm text-muted">
-          You have already put in <span className="tnum text-fg">{ada(mine.amount)} ADA</span>; this adds to it.
-        </p>
-      )}
+      <div className="flex flex-wrap gap-1.5">
+        {presets.map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => setAmount(String(p))}
+            className={`press rounded-full border px-3 py-1 font-display text-sm tnum transition-colors duration-150 ${Number(amount) === p ? "border-fg bg-fg text-bg" : "border-line-strong hover:bg-fg/5"}`}
+          >
+            {p}
+          </button>
+        ))}
+      </div>
+      {mine && <Chip icon={CircleDollarSign} tone="accent">You hold {ada(mine.amount)} ADA here</Chip>}
       {!wallet ? (
         <NeedWallet />
       ) : (
@@ -134,47 +182,54 @@ function VotePanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: V
   const payout = Math.min(fresh.length * t.perVote, room, vault.lovelace);
 
   if (phase === "funding") {
-    return <Notice>Pay opens on {new Date(t.termStart).toLocaleString()}, in {until(t.termStart - Date.now())}.</Notice>;
+    return <Notice icon={Timer}>Pay opens in {until(t.termStart - Date.now())}</Notice>;
   }
-  if (phase !== "paying") return <Notice>The pay term has ended. Anyone can now close the vault.</Notice>;
+  if (phase !== "paying") return <Notice icon={Hourglass}>Term over. Anyone can close.</Notice>;
 
+  const fee = protocolFeeOwed(t, payout);
   return (
     <div className="grid gap-5">
       {!wallet ? (
-        <NeedWallet>Only this vault's DRep can claim. Connect their CIP-95 wallet.</NeedWallet>
+        <NeedWallet>
+          <span className="inline-flex items-center gap-1.5"><Vote className="h-4 w-4" aria-hidden /> This vault's DRep only</span>
+        </NeedWallet>
       ) : !isDrep ? (
-        <Notice tone="void">
-          The connected wallet's DRep key is {wallet.drep ? short(wallet.drep.keyHash, 8, 6) : "not shared"}; this vault
-          pays DRep {short(drepId(t.drep.hash, t.drep.kind === "script"), 10, 6)}. You can read the actions below, but only that DRep can claim.
+        <Notice tone="void" icon={UserX}>
+          Not this vault's DRep. Pays <span className="font-mono">{short(drepId(t.drep.hash, t.drep.kind === "script"), 10, 6)}</span>
         </Notice>
       ) : !isPayee ? (
-        <Notice tone="void">Connect with the payment address that launched the vault: it is the Settings signer.</Notice>
+        <Notice tone="void" icon={KeyRound}>Use the address that launched this vault</Notice>
       ) : registered.data === false ? (
-        <Notice tone="void">This DRep key is not registered on chain yet, so its votes would be rejected.</Notice>
+        <Notice tone="void" icon={UserX}>DRep key not registered yet</Notice>
       ) : null}
 
       <div className="grid gap-2">
-        <p className="font-display font-semibold">Live governance actions</p>
+        <p className="flex items-center gap-2 font-display font-semibold"><Landmark className="h-4 w-4 text-accent" aria-hidden /> Live governance actions</p>
         {proposals.loading && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" /> Reading proposals</p>}
         {proposals.error && <Notice tone="void">{proposals.error}</Notice>}
-        {proposals.data?.length === 0 && <Notice>No governance action is open for voting right now.</Notice>}
-        <ul className="grid gap-2">
+        {proposals.data?.length === 0 && <Notice icon={Landmark}>No open actions right now</Notice>}
+        <Stagger as="ul" className="grid gap-2">
           {proposals.data?.map((p) => {
             const key = `${p.txHash}#${p.index}`;
             const paid = paidKey.has(key);
             const pick = picks[key];
             return (
-              <li key={key} className="grid gap-3 rounded-[12px] border border-line bg-bg/40 p-3.5 sm:grid-cols-[1fr_auto] sm:items-center">
+              <Item as="li" key={key} className="grid gap-3 rounded-[12px] border border-line bg-bg/40 p-3.5 sm:grid-cols-[1fr_auto] sm:items-center">
                 <div className="min-w-0">
                   <p className="truncate font-display font-medium">{p.title ?? GOV_TYPE_LABEL[p.type] ?? p.type}</p>
                   <a href={explorer.govAction(p.txHash, p.index)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-xs text-muted hover:text-fg">
                     {short(p.txHash, 10, 6)}#{p.index} <ArrowUpRight className="h-3 w-3" aria-hidden />
                   </a>
-                  {paid && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-[0.7rem] text-accent">Paid</span>}
+                  {paid && (
+                    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[0.7rem] text-accent">
+                      <BadgeCheck className="h-3 w-3" aria-hidden /> Paid
+                    </span>
+                  )}
                 </div>
                 <div className="flex gap-1.5" role="radiogroup" aria-label="Vote">
                   {CHOICES.map((c) => {
                     const on = pick === c;
+                    const Icon = CHOICE_ICON[c];
                     return (
                       <button
                         key={c}
@@ -189,35 +244,53 @@ function VotePanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: V
                             return n;
                           })
                         }
-                        className={`press rounded-[8px] border px-3 py-1.5 font-display text-sm capitalize transition-[background-color,color,border-color,opacity] duration-150 ${
+                        className={`press inline-flex items-center gap-1.5 rounded-[8px] border px-3 py-1.5 font-display text-sm capitalize transition-[background-color,color,border-color,opacity] duration-150 ${
                           on ? "border-fg bg-fg text-bg" : pick ? "border-line text-fg opacity-40" : "border-line-strong text-fg hover:bg-fg/5"
                         }`}
+                        title={c === "abstain" && !t.payAbstain ? "Recorded, not paid" : undefined}
                       >
+                        <Icon className="h-3.5 w-3.5" aria-hidden />
                         {c}
                       </button>
                     );
                   })}
                 </div>
-              </li>
+              </Item>
             );
           })}
-        </ul>
+        </Stagger>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-line-strong p-4">
-        <div className="text-sm text-muted">
-          <p>
-            <span className="tnum text-fg">{fresh.length}</span> newly paid action{fresh.length === 1 ? "" : "s"},{" "}
-            <span className="tnum text-fg">{ada(payout)}</span> ADA in the same transaction
-          </p>
-          {t.protocolFee && payout > 0 && (
-            <p className="text-xs">
-              You receive {ada(payout - protocolFeeOwed(t, payout))} ADA; {t.protocolFee.bps / 100}% ({ada(protocolFeeOwed(t, payout))} ADA) goes to
-              the Scriven treasury, enforced by the vault's protocol_fee script.
-            </p>
-          )}
-          <p className="text-xs">Room left this period: {ada(room)} ADA{t.payAbstain ? "" : ". Abstain votes are recorded but not paid."}</p>
+      <div className="grid gap-4 rounded-[12px] border border-line-strong p-4">
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <p className="flex items-center gap-1.5 text-[0.75rem] text-muted"><Vote className="h-3.5 w-3.5" aria-hidden /> Actions</p>
+            <p className="font-display text-2xl font-semibold tnum">{fresh.length}</p>
+          </div>
+          <div>
+            <p className="flex items-center gap-1.5 text-[0.75rem] text-muted"><Wallet className="h-3.5 w-3.5" aria-hidden /> You get</p>
+            <p className="font-display text-2xl font-semibold tnum">{ada(payout - fee)}</p>
+          </div>
+          <div>
+            <p className="flex items-center gap-1.5 text-[0.75rem] text-muted"><Percent className="h-3.5 w-3.5" aria-hidden /> Fee</p>
+            <p className="font-display text-2xl font-semibold tnum text-muted">{t.protocolFee ? ada(fee) : "none"}</p>
+          </div>
         </div>
+        {t.protocolFee && payout > 0 && (
+          <div className="flex h-2 overflow-hidden rounded-full bg-line" title={`${t.protocolFee.bps / 100}% to the Scriven treasury, enforced on chain`}>
+            <div className="h-full bg-accent" style={{ flexGrow: payout - fee }} />
+            <div className="h-full bg-fg/50" style={{ flexGrow: fee }} />
+          </div>
+        )}
+        <div className="grid gap-1.5">
+          <p className="flex items-center justify-between text-[0.75rem] text-muted">
+            <span className="flex items-center gap-1.5"><Gauge className="h-3.5 w-3.5" aria-hidden /> Period cap left</span>
+            <span className="tnum">{ada(room)} / {ada(t.periodMaxSpend)} ADA</span>
+          </p>
+          <Bar share={room / t.periodMaxSpend} />
+        </div>
+      </div>
+      <div className="flex justify-end">
         <Button
           variant="accent"
           disabled={!wallet || !isDrep || !isPayee || votes.length === 0 || fresh.length === 0 || ["building", "signing", "submitting", "confirming"].includes(tx.step)}
@@ -244,31 +317,45 @@ function ClosePanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: 
     () => refundShares(vault.funders, vault.lovelace - Math.min(CLOSE_FEE, d.terms.maxCloseFee), d.terms.minPayout),
     [vault, d],
   );
+  const pot = refunds.reduce((a, r) => a + Number(r.lovelace), 0) || 1;
+  const steps = [
+    { icon: Flame, t: "NFT burns" },
+    { icon: Unplug, t: "Scripts retire" },
+    { icon: Users, t: "Funders refunded" },
+    { icon: HandCoins, t: "Closer keeps deposits" },
+  ];
   return (
-    <div className="grid gap-5">
-      <p className="text-muted">
-        After the term anyone can close the vault. The NFT burns, the scripts deregister, and every funder is paid their
-        share in the same transaction. The closer keeps the returned script deposits.
-      </p>
+    <div className="grid gap-6">
+      <Stagger className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {steps.map((s, n) => (
+          <Item key={s.t} className="flex items-center gap-2 rounded-[10px] border border-line px-3 py-2.5 text-sm">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/15 font-display text-[0.7rem] text-accent">{n + 1}</span>
+            <s.icon className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+            <span className="min-w-0 truncate">{s.t}</span>
+          </Item>
+        ))}
+      </Stagger>
       <div className="grid gap-2">
-        <p className="font-display font-semibold">Refunds at close (estimate)</p>
-        <ul className="grid gap-1.5">
+        <p className="flex items-center gap-2 font-display font-semibold"><Undo2 className="h-4 w-4 text-accent" aria-hidden /> Refunds at close</p>
+        <ul className="grid gap-2.5">
           {refunds.map((r) => (
-            <li key={r.address} className="flex items-center justify-between gap-3 rounded-[10px] border border-dashed border-line-strong px-3 py-2">
-              <span className="truncate font-mono text-xs text-muted">{short(r.address, 14, 8)}</span>
-              <span className="font-display tnum">{ada(r.lovelace)} ADA</span>
+            <li key={r.address} className="grid gap-1">
+              <div className="flex items-center justify-between gap-3">
+                <span className="truncate font-mono text-xs text-muted">{short(r.address, 14, 8)}</span>
+                <span className="font-display tnum">{ada(r.lovelace)} ADA</span>
+              </div>
+              <Bar share={Number(r.lovelace) / pot} />
             </li>
           ))}
         </ul>
-        <p className="text-xs text-muted">
-          Fee taken from the vault: about {ada(CLOSE_FEE)} ADA, never above {ada(d.terms.maxCloseFee)} ADA. Shares below{" "}
-          {ada(d.terms.minPayout)} ADA go to the largest funder.
+        <p className="flex items-center gap-1.5 text-xs text-muted" title={`Shares below ${ada(d.terms.minPayout)} ADA go to the largest funder`}>
+          <Receipt className="h-3.5 w-3.5" aria-hidden /> Fee about {ada(CLOSE_FEE)} ADA, cap {ada(d.terms.maxCloseFee)}
         </p>
       </div>
       {phase !== "ended" ? (
-        <Notice>Closing opens on {new Date(d.terms.termEnd).toLocaleString()}, in {until(d.terms.termEnd - Date.now())}.</Notice>
+        <Notice icon={Timer}>Opens in {until(d.terms.termEnd - Date.now())}</Notice>
       ) : !wallet ? (
-        <NeedWallet>Connect any wallet to close the vault and pay the refunds.</NeedWallet>
+        <NeedWallet>Any wallet can close</NeedWallet>
       ) : (
         <Button
           variant="accent"
@@ -277,7 +364,7 @@ function ClosePanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: 
             if (await tx.run(async () => (await buildClose(ctx, asTxWallet(wallet), d)).built)) onDone();
           }}
         >
-          Close and refund everyone
+          <Undo2 className="h-4 w-4" aria-hidden /> Close and refund everyone
         </Button>
       )}
       <TxStatus tx={tx} />
@@ -288,15 +375,15 @@ function ClosePanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: 
 function VerifyPanel({ d, id }: { d: ScrivenDeployment; id: string }) {
   const result = useAsync(() => verifyVault(provider, d), [d]);
   const s = useMemo(() => deriveScripts(d), [d]);
-  const scripts = [
-    { k: "Smart wallet (library)", v: s.walletHash },
-    { k: "scriven_admin", v: s.adminHash },
-    { k: "vote_gate", v: s.voteGateHash },
-    { k: "funder_ledger", v: s.funderLedgerHash },
-    { k: "Period limit (library)", v: s.periodLimitHash },
-    { k: "Fee cap (library)", v: s.feeCapHash },
-    ...(s.protocolFeeHash ? [{ k: `protocol_fee (${d.terms.protocolFee!.bps / 100}%)`, v: s.protocolFeeHash }] : []),
-    { k: "Settings policy (library)", v: s.settingsPolicy },
+  const scripts: { k: string; v: string; icon: typeof Vote; lib?: boolean }[] = [
+    { k: "Smart wallet", v: s.walletHash, icon: Wallet, lib: true },
+    { k: "scriven_admin", v: s.adminHash, icon: Lock },
+    { k: "vote_gate", v: s.voteGateHash, icon: Vote },
+    { k: "funder_ledger", v: s.funderLedgerHash, icon: Users },
+    { k: "Period limit", v: s.periodLimitHash, icon: Gauge, lib: true },
+    { k: "Fee cap", v: s.feeCapHash, icon: Receipt, lib: true },
+    ...(s.protocolFeeHash ? [{ k: `protocol_fee ${d.terms.protocolFee!.bps / 100}%`, v: s.protocolFeeHash, icon: Percent }] : []),
+    { k: "Settings policy", v: s.settingsPolicy, icon: KeyRound, lib: true },
   ];
   const download = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }));
@@ -306,9 +393,15 @@ function VerifyPanel({ d, id }: { d: ScrivenDeployment; id: string }) {
   };
   return (
     <div className="grid gap-6">
-      <p className="text-muted">
-        Every script is re-derived in your browser from the public deployment record, then compared with what is on chain.
-      </p>
+      <div className="flex flex-wrap gap-2">
+        <Chip icon={Cpu}>Re-derived in your browser</Chip>
+        <Chip icon={Link2}>Compared with the chain</Chip>
+        {result.data && (
+          <Chip icon={result.data.checks.every((c) => c.ok) ? ShieldCheck : X} tone={result.data.checks.every((c) => c.ok) ? "accent" : "void"}>
+            {result.data.checks.filter((c) => c.ok).length}/{result.data.checks.length} checks pass
+          </Chip>
+        )}
+      </div>
       <ul className="grid gap-2">
         {result.loading && <li className="flex items-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" /> Checking the chain</li>}
         {result.error && <Notice tone="void">{result.error}</Notice>}
@@ -325,14 +418,18 @@ function VerifyPanel({ d, id }: { d: ScrivenDeployment; id: string }) {
           </motion.li>
         ))}
       </ul>
-      <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
+      <Stagger className="grid gap-2 sm:grid-cols-2">
         {scripts.map((r) => (
-          <div key={r.k} className="contents">
-            <dt className="text-sm text-muted">{r.k}</dt>
-            <dd className="break-all font-mono text-xs leading-6">{r.v}</dd>
-          </div>
+          <Item key={r.k} className="grid gap-1 rounded-[10px] border border-line px-3 py-2.5">
+            <p className="flex items-center gap-1.5 text-sm">
+              <r.icon className="h-3.5 w-3.5 text-accent" aria-hidden />
+              <span className={r.lib ? "" : "font-mono"}>{r.k}</span>
+              <span className={`ml-auto rounded-full px-1.5 py-px text-[0.65rem] ${r.lib ? "bg-fg/8 text-muted" : "bg-accent/15 text-accent"}`}>{r.lib ? "library" : "new"}</span>
+            </p>
+            <p className="break-all font-mono text-[0.7rem] leading-5 text-muted">{r.v}</p>
+          </Item>
         ))}
-      </dl>
+      </Stagger>
       <div className="flex flex-wrap gap-3">
         <Button variant="ghost" onClick={download}>
           <Download className="h-4 w-4" aria-hidden /> Deployment record
@@ -352,28 +449,39 @@ function Ledger({ vault }: { vault: VaultState }) {
   const total = vault.funders.reduce((a, f) => a + f.amount, 0) || 1;
   return (
     <div className="grid gap-8 lg:grid-cols-2">
-      <div>
-        <p className="font-display font-semibold">Funders</p>
-        <ul className="mt-3 grid gap-1.5">
+      <Reveal>
+        <p className="flex items-center gap-2 font-display font-semibold">
+          <Users className="h-4 w-4 text-accent" aria-hidden /> Funders <span className="text-sm font-normal text-muted tnum">{vault.funders.length}</span>
+        </p>
+        <ul className="mt-3 grid gap-3">
           {vault.funders.map((f) => (
-            <li key={f.address} className="flex items-center gap-3 text-sm">
-              <a href={explorer.address(f.address)} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-mono text-xs text-muted hover:text-fg">
-                {short(f.address, 14, 8)}
-              </a>
-              <span className="tnum">{ada(f.amount)} ADA</span>
-              <span className="w-12 text-right text-xs text-muted tnum">{((f.amount / total) * 100).toFixed(1)}%</span>
+            <li key={f.address} className="grid gap-1">
+              <div className="flex items-center gap-3 text-sm">
+                <a href={explorer.address(f.address)} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-mono text-xs text-muted hover:text-fg">
+                  {short(f.address, 14, 8)}
+                </a>
+                <span className="tnum">{ada(f.amount)} ADA</span>
+                <span className="w-12 text-right text-xs text-muted tnum">{((f.amount / total) * 100).toFixed(1)}%</span>
+              </div>
+              <Bar share={f.amount / total} tone="fg" />
             </li>
           ))}
         </ul>
-      </div>
-      <div>
-        <p className="font-display font-semibold">Actions paid</p>
+      </Reveal>
+      <Reveal delay={0.08}>
+        <p className="flex items-center gap-2 font-display font-semibold">
+          <BadgeCheck className="h-4 w-4 text-accent" aria-hidden /> Actions paid <span className="text-sm font-normal text-muted tnum">{vault.paid.length}</span>
+        </p>
         {vault.paid.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">None yet. Pay is released only by votes.</p>
+          <div className="mt-3 flex items-center gap-3 rounded-[10px] border border-dashed border-line-strong px-4 py-5 text-sm text-muted">
+            <Mark size={30} draw />
+            Waiting for a vote
+          </div>
         ) : (
           <ul className="mt-3 grid gap-1.5">
             {vault.paid.map((p) => (
-              <li key={`${p.action.txHash}#${p.action.index}`} className="flex items-center gap-3 text-sm">
+              <li key={`${p.action.txHash}#${p.action.index}`} className="flex items-center gap-2.5 text-sm">
+                <Check className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />
                 <a href={explorer.govAction(p.action.txHash, p.action.index)} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-mono text-xs text-muted hover:text-fg">
                   {short(p.action.txHash, 12, 6)}#{p.action.index}
                 </a>
@@ -382,7 +490,7 @@ function Ledger({ vault }: { vault: VaultState }) {
             ))}
           </ul>
         )}
-      </div>
+      </Reveal>
     </div>
   );
 }
@@ -404,7 +512,10 @@ export function Vault() {
   if (error || !data) {
     return (
       <div className="mx-auto max-w-3xl px-5 py-16">
-        <Notice tone="void">This vault could not be loaded: {error ?? "unknown error"}</Notice>
+        <Notice tone="void">Vault not loaded: {error ?? "unknown error"}</Notice>
+        <Button variant="ghost" className="mt-3" onClick={reload}>
+          <RefreshCw className="h-4 w-4" aria-hidden /> Try again
+        </Button>
       </div>
     );
   }
@@ -416,14 +527,14 @@ export function Vault() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-10">
-      <div className="mb-6 flex flex-wrap items-center gap-3 text-sm">
-        <span className="font-display font-medium">{PHASE_LABEL[phase]}</span>
-        <span className="text-muted">
-          Term {new Date(d.terms.termStart).toLocaleString()} to {new Date(d.terms.termEnd).toLocaleString()}
-        </span>
-        <button type="button" onClick={reload} className="press ml-auto inline-flex items-center gap-1.5 text-muted hover:text-fg">
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Refresh
-        </button>
+      <div className="mb-6 grid gap-4">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <Chip icon={PHASE_ICON[phase]} tone={phase === "closed" ? "muted" : "accent"}>{PHASE_LABEL[phase]}</Chip>
+          <button type="button" onClick={reload} className="press ml-auto inline-flex items-center gap-1.5 text-muted hover:text-fg" aria-label="Refresh">
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Refresh
+          </button>
+        </div>
+        {phase !== "closed" && <TermTimeline start={d.terms.termStart} end={d.terms.termEnd} now={now} phase={phase} />}
       </div>
 
       <Cheque
@@ -449,7 +560,7 @@ export function Vault() {
 
       {!vault ? (
         <div className="mt-10 grid gap-6">
-          <Notice>This vault has been closed and its funds refunded. Its record stays on chain.</Notice>
+          <Notice icon={Lock}>Closed and refunded. The record stays on chain.</Notice>
           <VerifyPanel d={d} id={id} />
         </div>
       ) : (
@@ -465,7 +576,10 @@ export function Vault() {
                   onClick={() => (setTab(t.id), setPicked(true))}
                   className={`relative shrink-0 whitespace-nowrap px-3 pb-3 pt-1 font-display sm:px-3.5 text-[0.98rem] transition-colors duration-150 ${current === t.id ? "text-fg" : "text-muted hover:text-fg"}`}
                 >
-                  {t.label}
+                  <span className="inline-flex items-center gap-1.5">
+                    <t.icon className={`h-4 w-4 ${current === t.id ? "text-accent" : ""}`} aria-hidden />
+                    {t.label}
+                  </span>
                   {current === t.id && (
                     <motion.span layoutId="tab-ink" className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-accent" transition={{ type: "spring", duration: 0.35, bounce: 0.15 }} />
                   )}

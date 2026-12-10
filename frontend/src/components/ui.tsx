@@ -1,3 +1,4 @@
+import { AlertTriangle, CheckCircle2, Info, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 
@@ -28,15 +29,20 @@ export function ButtonLink({ variant = "primary", className = "", ...props }: Li
 export function Field({
   label,
   hint,
+  icon: Icon,
   children,
 }: {
   label: string;
   hint?: ReactNode;
+  icon?: LucideIcon;
   children: ReactNode;
 }) {
   return (
     <label className="grid gap-1.5">
-      <span className="font-display text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-muted">{label}</span>
+      <span className="flex items-center gap-1.5 font-display text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-muted">
+        {Icon && <Icon className="h-3.5 w-3.5 text-accent" aria-hidden />}
+        {label}
+      </span>
       {children}
       {hint && <span className="text-xs text-muted">{hint}</span>}
     </label>
@@ -46,7 +52,13 @@ export function Field({
 export const inputClass =
   "w-full rounded-[10px] border border-line-strong bg-cheque px-3 py-2.5 font-display text-base tnum text-fg placeholder:text-muted/70 focus:border-accent focus:outline-none";
 
-export function Notice({ tone = "muted", children }: { tone?: "muted" | "void" | "accent"; children: ReactNode }) {
+export function Notice({ tone = "muted", icon, children }: { tone?: "muted" | "void" | "accent"; icon?: LucideIcon; children: ReactNode }) {
   const c = tone === "void" ? "border-void/45 text-void" : tone === "accent" ? "border-accent/50 text-fg" : "border-line text-muted";
-  return <div className={`rounded-[10px] border px-3.5 py-3 text-sm [overflow-wrap:anywhere] ${c}`}>{children}</div>;
+  const Icon = icon ?? (tone === "void" ? AlertTriangle : tone === "accent" ? CheckCircle2 : Info);
+  return (
+    <div className={`flex items-start gap-2.5 rounded-[10px] border px-3.5 py-3 text-sm [overflow-wrap:anywhere] ${c}`}>
+      <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${tone === "accent" ? "text-accent" : ""}`} aria-hidden />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
 }

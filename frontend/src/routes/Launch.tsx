@@ -1,5 +1,27 @@
 import { certificate, type TxWallet, TxBuilder } from "@meshsdk/core";
-import { Check, Loader2 } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  Check,
+  Coins,
+  FileCog,
+  Gauge,
+  HandCoins,
+  Hourglass,
+  KeyRound,
+  Loader2,
+  Lock,
+  MinusCircle,
+  PauseCircle,
+  PenLine,
+  Percent,
+  Repeat1,
+  Stamp,
+  Undo2,
+  UploadCloud,
+  UserPlus,
+  Vote,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -15,6 +37,7 @@ import {
 import { Cheque } from "../components/Cheque";
 import { ConnectButton } from "../components/Header";
 import { TxStatus } from "../components/TxStatus";
+import { Chip, Item, Stagger } from "../components/visual";
 import { Button, Field, inputClass, Notice } from "../components/ui";
 import { ADA, ada, ctx, errorMessage, NETWORK, provider } from "../lib/chain";
 import { useAsync } from "../lib/hooks";
@@ -33,6 +56,8 @@ const toLocal = (ms: number) => {
 };
 const fromLocal = (s: string) => new Date(s).getTime();
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const STAGE_ICON = [FileCog, UploadCloud, Stamp];
+const STAGE_SHORT = ["Settings and admin", "Publish scripts", "Mint the vault"];
 
 async function chainParams() {
   const p = (await provider.get("epochs/latest/parameters")) as {
@@ -52,9 +77,8 @@ function RegisterDrep({ wallet, onDone }: { wallet: Connected; onDone(): void })
   const params = useAsync(chainParams, []);
   return (
     <div className="grid gap-3">
-      <Notice tone="void">
-        This wallet's DRep key is not registered on {NETWORK}. Votes from an unregistered key are rejected, so register it
-        first{params.data ? ` (deposit ${ada(params.data.drepDeposit, 0)} ADA, returned when you retire)` : ""}.
+      <Notice tone="void" icon={UserPlus}>
+        DRep key not registered on {NETWORK}{params.data ? `, deposit ${ada(params.data.drepDeposit, 0)} ADA (refundable)` : ""}
       </Notice>
       <Button
         variant="ghost"
@@ -75,7 +99,7 @@ function RegisterDrep({ wallet, onDone }: { wallet: Connected; onDone(): void })
           if (ok) onDone();
         }}
       >
-        Register as a DRep
+        <UserPlus className="h-4 w-4" aria-hidden /> Register as a DRep
       </Button>
       <TxStatus tx={tx} />
     </div>
@@ -219,28 +243,29 @@ export function Launch() {
     <div className="mx-auto grid max-w-6xl gap-12 px-5 py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
       <div>
         <h1 className="font-display text-[clamp(2rem,4vw,3rem)] font-semibold tracking-[-0.03em]">Launch a vault</h1>
-        <p className="mt-2 max-w-[58ch] text-muted">
-          For DReps. Your terms are compiled into the vault's scripts and cannot change after launch. Launching takes three
-          to six signatures and about {ada(30 * ADA, 0)} ADA in refundable script deposits and fees.
-          {PROTOCOL_FEE && ` Each claim sends ${PROTOCOL_FEE.bps / 100}% of the payout to the Scriven treasury, enforced on chain.`}
-        </p>
+        <Stagger className="mt-4 flex flex-wrap gap-2">
+          <Item><Chip icon={Lock}>Rules frozen at launch</Chip></Item>
+          <Item><Chip icon={PenLine}>3 to 6 signatures</Chip></Item>
+          <Item><Chip icon={Coins}>~{ada(30 * ADA, 0)} ADA deposits</Chip></Item>
+          {PROTOCOL_FEE && <Item><Chip icon={Percent} tone="accent">{PROTOCOL_FEE.bps / 100}% protocol fee</Chip></Item>}
+        </Stagger>
 
         <div className="mt-8 grid gap-6">
           {!wallet ? (
             <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-line px-3.5 py-3 text-sm text-muted">
-              <span className="flex-1">Connect the wallet that holds your DRep key (Eternl or Lace, CIP-95).</span>
+              <span className="flex flex-1 items-center gap-2"><KeyRound className="h-4 w-4" aria-hidden /> Your DRep wallet (CIP-95)</span>
               <ConnectButton />
             </div>
           ) : !wallet.drep ? (
-            <Notice tone="void">{wallet.name} did not share a DRep key. Enable CIP-95 (governance) in the wallet and reconnect.</Notice>
+            <Notice tone="void" icon={KeyRound}>No DRep key shared. Enable CIP-95 in {wallet.name}.</Notice>
           ) : registered.data === false ? (
             <RegisterDrep wallet={wallet} onDone={registered.reload} />
           ) : null}
 
           {saved && wallet && saved.owner === wallet.address && !busy && (
             <div className="grid gap-3 rounded-[12px] border border-accent/50 p-4">
-              <p className="text-sm">
-                A launch from this wallet stopped after step 1. Resume it to publish the scripts and mint the vault.
+              <p className="flex items-center gap-2 text-sm">
+                <PauseCircle className="h-4 w-4 text-accent" aria-hidden /> Unfinished launch found
               </p>
               <div className="flex gap-2">
                 <Button variant="accent" onClick={() => launch(saved)}>
@@ -254,34 +279,37 @@ export function Launch() {
           )}
 
           <fieldset disabled={busy} className="grid gap-5 sm:grid-cols-2">
-            <Field label="Pay per vote, ADA">
+            <Field label="Pay per vote, ADA" icon={Vote}>
               <input className={inputClass} inputMode="decimal" value={perVote} onChange={(e) => setPerVote(e.target.value)} />
             </Field>
-            <Field label="Cap per 30 days, ADA" hint="ContractsLibrary period limit">
+            <Field label="Cap per 30 days, ADA" icon={Gauge}>
               <input className={inputClass} inputMode="decimal" value={periodCap} onChange={(e) => setPeriodCap(e.target.value)} />
             </Field>
-            <Field label="Term starts" hint="Deposits close, pay opens">
+            <Field label="Term starts" icon={CalendarClock} hint="Funding closes, pay opens">
               <input type="datetime-local" className={inputClass} value={start} onChange={(e) => setStart(e.target.value)} />
             </Field>
-            <Field label="Term ends" hint="Pay closes, anyone can close">
+            <Field label="Term ends" icon={Hourglass} hint="Pay closes, refunds open">
               <input type="datetime-local" className={inputClass} value={end} onChange={(e) => setEnd(e.target.value)} />
             </Field>
-            <Field label="Minimum deposit, ADA">
+            <Field label="Minimum deposit, ADA" icon={Coins}>
               <input className={inputClass} inputMode="decimal" value={minDeposit} onChange={(e) => setMinDeposit(e.target.value)} />
             </Field>
-            <Field label="Your opening deposit, ADA" hint="Credited to you like any funder">
+            <Field label="Your opening deposit, ADA" icon={HandCoins}>
               <input className={inputClass} inputMode="decimal" value={initial} onChange={(e) => setInitial(e.target.value)} />
             </Field>
             <label className="flex items-center gap-2.5 text-sm sm:col-span-2">
               <input type="checkbox" checked={payAbstain} onChange={(e) => setPayAbstain(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
-              Abstain votes earn pay too
+              <MinusCircle className="h-4 w-4 text-muted" aria-hidden /> Pay Abstain votes too
             </label>
           </fieldset>
 
           {problems.length > 0 && (
             <ul className="grid gap-1 text-sm text-void">
               {problems.map((p) => (
-                <li key={p}>{p}</li>
+                <li key={p} className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                  {p}
+                </li>
               ))}
             </ul>
           )}
@@ -292,23 +320,33 @@ export function Launch() {
             disabled={!terms || problems.length > 0 || registered.data !== true || busy}
             onClick={() => launch()}
           >
-            Launch the vault
+            <Stamp className="h-4 w-4" aria-hidden /> Launch the vault
           </Button>
 
           {stages && (
-            <ol className="grid gap-2.5">
-              {stages.map((s) => (
-                <li key={s.label} className={`flex items-center gap-2.5 text-sm ${s.state === "todo" ? "text-muted" : ""}`}>
-                  {s.state === "done" ? (
-                    <Check className="h-4 w-4 text-accent" aria-hidden />
-                  ) : s.state === "active" && !error ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden />
-                  ) : (
-                    <span className="h-4 w-4 rounded-full border border-line-strong" aria-hidden />
-                  )}
-                  {s.label}
-                </li>
-              ))}
+            <ol className="grid grid-cols-3 gap-2">
+              {stages.map((s, n) => {
+                const Icon = STAGE_ICON[n]!;
+                const on = s.state !== "todo";
+                return (
+                  <li
+                    key={s.label}
+                    title={s.label}
+                    className={`grid justify-items-center gap-2 rounded-[12px] border p-3 text-center transition-colors duration-200 ${s.state === "done" ? "border-accent/50" : on ? "border-line-strong" : "border-line opacity-50"}`}
+                  >
+                    <span className={`grid h-10 w-10 place-items-center rounded-full ${s.state === "done" ? "bg-accent text-accent-fg" : "bg-fg/6"}`}>
+                      {s.state === "done" ? (
+                        <Check className="h-5 w-5" aria-hidden />
+                      ) : s.state === "active" && !error ? (
+                        <Loader2 className="h-5 w-5 animate-spin text-accent" aria-hidden />
+                      ) : (
+                        <Icon className="h-5 w-5 text-muted" aria-hidden />
+                      )}
+                    </span>
+                    <span className="text-[0.8rem] leading-tight">{STAGE_SHORT[n]}</span>
+                  </li>
+                );
+              })}
             </ol>
           )}
           <TxStatus tx={tx} />
@@ -325,9 +363,11 @@ export function Launch() {
           state="void"
           micr={`term ${new Date(termStart).toLocaleDateString()}  to  ${new Date(termEnd).toLocaleDateString()}`}
         />
-        <p className="mt-3 text-sm text-muted">
-          Void until voted: no ADA leaves the vault unless your vote is in the same transaction.
-        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Chip icon={Vote} tone="accent">Void until voted</Chip>
+          <Chip icon={Repeat1}>Once per action</Chip>
+          <Chip icon={Undo2}>Rest refunded</Chip>
+        </div>
       </div>
     </div>
   );
