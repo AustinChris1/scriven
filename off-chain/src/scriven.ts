@@ -1,18 +1,4 @@
-/**
- * Scriven off-chain core: derive every script of a vault from its public
- * deployment record, read its state from the chain, and build its
- * transactions (launch, deposit, vote-and-claim, close) as Mesh 2 parts.
- *
- * ContractsLibrary parts used unchanged: the smart wallet validator and its
- * mint/deposit/spend/close parts, the Settings validator and its launch part,
- * the `lovelace_spending_period_limit` and `fee_cap` withdrawal scripts, the
- * withdraw-0 registration helpers and the script authorizer. Scriven adds three
- * validators (`vote_gate`, `funder_ledger`, `scriven_admin`, compiled from
- * ../on-chain) and composes them here.
- *
- * Like ./contract.ts, this module has no Node-only dependencies, so the web app
- * imports it directly.
- */
+// Scriven off-chain core, free of Node-only deps so the web app imports it directly.
 
 import {
   applyParamsToScript,
@@ -112,10 +98,7 @@ export type ScrivenTerms = {
   maxPayoutFee: number;
 };
 
-/**
- * Everything needed to re-derive every script of a vault. It names public
- * chain data only; publish it so funders can verify the vault before funding.
- */
+/** Public data that re-derives every script of a vault, so funders can verify it. */
 export type ScrivenDeployment = {
   version: 1;
   networkId: 0 | 1;
@@ -324,9 +307,7 @@ function walletDatum(
   };
 }
 
-// ------------------------------------------------------------ pure rules
-// The same arithmetic as the validators, so builders produce exactly the
-// state transitions the chain will check.
+// Pure rules: the validators' arithmetic, so builders produce the exact transitions the chain checks.
 
 export function prune(paid: PaidAction[], now: number, retentionMs: number) {
   return paid.filter((p) => p.paidAt + retentionMs > now);
@@ -358,11 +339,7 @@ export function nextPeriodState(
     : { period, accSpend: spent };
 }
 
-/**
- * Pro-rata refunds of `pot`, as `scriven_admin` checks them: each funder other
- * than the (first) largest gets `floor(pot × amount / total)` when that reaches
- * `minPayout`; the largest gets the rest. Empty when the pot is dust.
- */
+/** Refunds as `scriven_admin` checks them: shares at or above `minPayout`, the largest funder takes the rest. */
 export function refundShares(
   funders: Funder[],
   pot: number,
@@ -431,8 +408,7 @@ function buildAddress(
   return bech32Address(hex, networkId === 1 ? "addr" : "addr_test");
 }
 
-// Minimal bech32 (BIP-173) encoder for addresses, to avoid a browser-hostile
-// dependency for one function.
+// Minimal bech32 (BIP-173) encoder, to avoid a browser-hostile dependency.
 const CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
 function polymod(values: number[]): number {
   const G = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
@@ -562,11 +538,7 @@ async function fetchSettingsUtxo(fetcher: IFetcher, s: ScrivenScripts) {
   return utxo;
 }
 
-/**
- * Check that a live vault is exactly what its deployment record says: every
- * script hash in the datum, the wallet's admin, and the Settings member. This
- * is what a funder runs before depositing.
- */
+/** What a funder runs before depositing: datum hashes, admin and Settings member match the record. */
 export async function verifyVault(
   fetcher: IFetcher,
   d: ScrivenDeployment,
@@ -624,12 +596,7 @@ function referencedScripts(s: ScrivenScripts): PlutusScript[] {
   );
 }
 
-/**
- * Build the next transaction that publishes not-yet-published vault scripts
- * as reference scripts (several per transaction, under the size limit). Null
- * when all are published. Returns the new references to merge into the
- * deployment once it confirms.
- */
+/** Next tx publishing unpublished scripts as references, or null when all are; merge refs on confirm. */
 export async function buildPublishReferenceScripts(
   ctx: ScrivenContext,
   wallet: TxWallet,
@@ -697,11 +664,7 @@ function swapScripts(node: unknown, sources: Map<string, unknown>): unknown {
   return copy;
 }
 
-/**
- * Point every script the parts attach at its published reference instead,
- * keeping the library's parts as they are; scripts not yet published stay
- * attached.
- */
+/** Swap attached scripts for their published references, leaving the library's parts unchanged. */
 async function useReferenceScripts(
   parts: PartEntry[],
   fetcher: IFetcher,
@@ -731,12 +694,7 @@ function slotTime(builder: TxBuilder, time: number): number {
   return Number(builder.timeAt(builder.slotAt(time)));
 }
 
-/**
- * Launch, step 1 of 2 (signed by the DRep): launch the Settings instance whose
- * single member is the DRep's payment key, and register the vault's admin
- * script (its withdraw-0 credential must exist before the mint can invoke it).
- * Returns the deployment record to persist once this transaction confirms.
- */
+/** Launch 1/2: Settings with the DRep as sole member, and register the admin before the mint needs it. */
 export async function buildLaunchStep1(
   ctx: ScrivenContext,
   wallet: TxWallet,
@@ -790,11 +748,7 @@ export async function buildLaunchStep1(
   return { built, deployment };
 }
 
-/**
- * Launch, step 2 of 2 (signed by the DRep): mint the wallet NFT into the vault
- * holding `initialLovelace`, publish the four delegated scripts, and start the
- * funder ledger with the DRep credited for that initial value.
- */
+/** Launch 2/2: mint the wallet NFT wired to the four delegated scripts, crediting the DRep's initial value. */
 export async function buildLaunchStep2(
   ctx: ScrivenContext,
   wallet: TxWallet,
@@ -880,11 +834,7 @@ export async function buildDeposit(
 
 export type VoteChoice = { action: GovActionId; vote: "yes" | "no" | "abstain" };
 
-/**
- * The DRep votes and is paid in the same transaction: a Conway vote plus a
- * wallet Spend paying `perVote` for every newly paid action. `unsafe` lets a
- * test force a payout the validators must reject (re-vote, no vote).
- */
+/** Vote and claim `perVote` per fresh action in one tx; `unsafe` lets tests force rejected payouts. */
 export async function buildVoteAndClaim(
   ctx: ScrivenContext,
   wallet: TxWallet,
@@ -967,11 +917,7 @@ export async function buildVoteAndClaim(
 /** Fee a Close pays from the vault; fixed so refunds match the chain exactly. */
 export const CLOSE_FEE = 1_000_000;
 
-/**
- * Close the vault after the term (anyone may submit): burn the NFT, unregister
- * the four delegated scripts, and refund every funder pro rata. The keeper who
- * submits keeps the scripts' returned stake deposits.
- */
+/** Anyone closes after the term: burn, unregister, refund pro rata; the keeper keeps the stake deposits. */
 export async function buildClose(
   ctx: ScrivenContext,
   wallet: TxWallet,
@@ -987,9 +933,7 @@ export async function buildClose(
   let from = slotTime(builder, d.terms.termEnd);
   if (from < d.terms.termEnd) from = slotTime(builder, d.terms.termEnd + 1_000);
 
-  // The fee is fixed in the body, because scriven_admin computes each refund
-  // from `vault − fee`. Start low; if the transaction needs more, rebuild with
-  // the minimum Mesh reports (never above the vault's max_close_fee).
+  // Refunds are computed from `vault - fee`, so fix the fee and rebuild at Mesh's minimum, capped by max_close_fee.
   let fee = Math.min(CLOSE_FEE, d.terms.maxCloseFee);
   for (let attempt = 0; ; attempt++) {
     const refunds = refundShares(vault.funders, vault.lovelace - fee, d.terms.minPayout);

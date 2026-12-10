@@ -1,23 +1,4 @@
-//// Scriven — `scriven_admin`, the smart wallet's `admin` credential.
-////
-//// The library's smart wallet lets its admin rewrite the wallet's permissions
-//// (`UpdatePermissions`) and `Close` it, and its Close places no constraint on
-//// where the funds go. Scriven makes the admin a script that approves exactly
-//// two things:
-////
-//// - **Launch**: the one transaction that spends `seed_utxo` and mints the
-////   single wallet NFT.
-//// - **Close**: after `term_end`, only if every funder recorded by
-////   `funder_ledger` receives their pro-rata share of what is left.
-////
-//// Everything else — notably any `UpdatePermissions`, which could drop
-//// `vote_gate` — is rejected, so the vault's rules are frozen at launch.
-////
-//// The admin cannot take the wallet's hash as a parameter: the wallet's hash
-//// depends on the admin. It recognises a wallet input self-certifyingly
-//// instead: a script-locked UTxO holding one `wallet_token_name` token under a
-//// policy equal to its own payment script hash (the smart wallet is a
-//// multivalidator, so its NFT policy is its payment hash).
+//// The wallet's admin: approves only Launch and a pro-rata Close, so the vault's rules are frozen.
 
 use aiken/collection/list
 use aiken/interval.{Finite}
@@ -32,8 +13,7 @@ use scriven/funder_ledger_logic.{Funder, FunderLedger}
 
 /// Compile-time configuration.
 pub type AdminConfig {
-  /// The vault may close from this time on (POSIX ms); equals the vote gate's
-  /// `term_end`.
+  /// POSIX ms from which the vault may close; equals the vote gate's `term_end`.
   term_end: Int,
   /// Largest fee a Close may pay out of the vault.
   max_close_fee: Lovelace,
@@ -46,8 +26,7 @@ pub fn config_valid(config: AdminConfig) -> Bool {
   config.max_close_fee > 0 && config.min_payout > 0
 }
 
-/// A script-locked UTxO holding exactly one `wallet_token_name` token under
-/// its own payment script hash.
+/// The wallet hash depends on the admin, so a wallet is recognised as holding its own policy's NFT.
 pub fn is_wallet_like(output: Output, wallet_token_name: AssetName) -> Bool {
   when output.address.payment_credential is {
     Script(hash) ->
@@ -74,9 +53,7 @@ pub fn validate_withdraw(
   }
 }
 
-/// Launch: the seed is spent here (so this can happen once), and exactly one
-/// wallet NFT is minted (so the seed cannot launch a second wallet that
-/// shares this admin).
+/// Spending the seed makes launch one-shot; one NFT stops a twin wallet sharing this admin.
 pub fn validate_launch(
   self: Transaction,
   seed_utxo: OutputReference,
@@ -95,8 +72,7 @@ pub fn validate_launch(
   }
 }
 
-/// Close: after `term_end`, burning the wallet NFT, with a bounded fee, no
-/// hidden outflow, and every funder refunded pro rata.
+/// After `term_end`: burn the NFT, cap the fee, no hidden outflow, refund every funder pro rata.
 pub fn validate_close(
   self: Transaction,
   wallet: Output,
@@ -153,10 +129,7 @@ pub fn largest(funders: List<Funder>) -> Option<Funder> {
   )
 }
 
-/// Pro-rata refunds of `pot`: every funder other than the largest whose share
-/// `floor(pot × amount / total)` reaches `min_payout` receives at least that
-/// share; the largest funder receives at least everything else (rounding and
-/// dust). A pot below `min_payout` is dust and needs no refund.
+/// Each share `floor(pot * amount / total)` at or above `min_payout` is paid; the largest funder takes the rest.
 pub fn refunds_paid(
   outputs: List<Output>,
   funders: List<Funder>,

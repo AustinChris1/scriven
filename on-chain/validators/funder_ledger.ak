@@ -1,6 +1,4 @@
-//// Scriven `funder_ledger`: records each funder's deposit so the vault can
-//// refund everyone pro rata at Close. Logic and state types live in
-//// scriven/funder_ledger_logic.
+//// `funder_ledger` validator; logic in scriven/funder_ledger_logic.
 
 use cardano/address.{Credential, Script}
 use cardano/assets.{AssetName}

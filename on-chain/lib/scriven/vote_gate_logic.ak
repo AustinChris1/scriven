@@ -1,18 +1,4 @@
-//// Scriven — `vote_gate`, a stateful spender withdraw-0 script for the
-//// contracts-library smart wallet.
-////
-//// The wallet may pay out only in a transaction that carries its DRep's own
-//// Conway vote, and at most once per governance action. CIP-1694 lets a DRep
-//// vote again on the same action (the later vote replaces the earlier one), so
-//// the script keeps the list of actions it has already paid for in its own
-//// `Data` in the wallet datum's `spenders` map, and refuses to pay twice.
-////
-//// Entries are pruned only once the action they record can no longer receive
-//// votes: an action can be voted on for at most `(govActionLifetime + 1)`
-//// epochs after it was submitted, and the payment that recorded it happened
-//// after submission, so keeping each entry for `retention_ms` past its
-//// `paid_at` covers every possible re-vote. `retention_ms` is set to twice that
-//// bound so a later governance change that lengthens the lifetime stays safe.
+//// Spender script: pays only in a tx carrying the DRep's own vote, once per action (re-votes are allowed).
 
 use aiken/collection/list
 use aiken/collection/pairs
@@ -35,8 +21,7 @@ pub type VoteGateConfig {
   pay_abstain: Bool,
   /// Maximum lovelace paid per newly paid governance action.
   per_vote: Lovelace,
-  /// How long (ms) a paid action is remembered. Must be at least
-  /// `(govActionLifetime + 1) × epoch_length_ms`; Scriven uses twice that.
+  /// Memory of a paid action in ms; at least `(govActionLifetime + 1) * epoch_ms`, Scriven doubles it.
   retention_ms: Int,
   /// Maximum number of remembered actions (bounds the datum size).
   max_paid: Int,
@@ -45,8 +30,7 @@ pub type VoteGateConfig {
   term_end: Int,
 }
 
-/// One paid governance action and the time it was paid (the paying
-/// transaction's validity upper bound).
+/// A paid action and the paying tx's validity upper bound.
 pub type PaidAction {
   action: GovernanceActionId,
   paid_at: Int,
@@ -91,9 +75,7 @@ pub fn prune(
   list.filter(paid, fn(entry) { entry.paid_at + retention_ms > now })
 }
 
-/// The governance actions this transaction votes on as `drep` that earn pay and
-/// are not already in `kept`, in the order the ledger lists them. `None` when
-/// the DRep casts no vote in this transaction.
+/// Eligible actions `drep` votes on here that are not in `kept`, in ledger order; `None` if it casts no vote.
 pub fn fresh_actions(
   self: Transaction,
   drep: Credential,
@@ -122,14 +104,7 @@ pub fn fresh_actions(
   }
 }
 
-/// Validate one wallet `Spend` (see the module documentation and
-/// `spec/vote_gate.md`).
-///
-/// > [!WARNING]
-/// > Both validity bounds must be **finite**, `wallet` must be a `Script`
-/// > credential, and the transaction must carry the NFT-bearing wallet input
-/// > **and** output whose `spenders` map lists `own_hash` with a
-/// > `VoteGateState`; otherwise the transaction **fails**.
+/// Validate one `Spend`; needs finite bounds and the wallet input and output.
 pub fn validate_withdraw(
   self: Transaction,
   wallet: Credential,
@@ -182,9 +157,7 @@ pub fn validate_withdraw(
   }
 }
 
-/// Net lovelace outflow at the wallet: summed input value minus summed output
-/// value across NFT-bearing UTxOs at `wallet` — the same definition the
-/// library's `lovelace_spending_period_limit` uses.
+/// Wallet lovelace in minus out, as the library's `lovelace_spending_period_limit` counts it.
 pub fn net_outflow(
   self: Transaction,
   wallet: Credential,

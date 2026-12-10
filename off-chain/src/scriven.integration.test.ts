@@ -28,14 +28,7 @@ import {
   verifyVault,
 } from "./scriven.js";
 
-// Scriven end to end on a real local devnet (Yaci DevKit), with real Conway
-// governance: a DRep registers, proposes two Info actions, launches a vault,
-// two funders deposit, the DRep votes and is paid in one transaction, a re-vote
-// and a vote-less claim are rejected by the validators, and after the term a
-// keeper closes the vault and every funder is refunded pro rata.
-//
-// Runs only when a devnet is up (INDEXER_URL) and the blueprint is bundled;
-// CARDANO_INIT_REQUIRE_DEVNET=1 turns a skip into a failure.
+// Full vault life on a Yaci devnet with real Conway votes; skips without INDEXER_URL unless CARDANO_INIT_REQUIRE_DEVNET=1.
 
 for (const path of ["../.env", ".env.local", ".env"]) {
   if (existsSync(path)) loadDotenv({ path, override: false });
@@ -130,8 +123,7 @@ const lovelaceAt = async (provider: YaciProvider, address: string) =>
     };
     const builder = () => new TxBuilder({ network, provider, deposits });
 
-    // 1. The DRep registers its stake key (the proposals' return account) and
-    //    itself as a DRep. Its DRep credential is its payment key.
+    // 1. Register the stake key (proposal return account) and the DRep, whose credential is its payment key.
     const drepKey = deserializeAddress(drep.address).pubKeyHash;
     const rewardAddress = (await drep.wallet.getRewardAddresses())[0]!;
     const stakeKey = deserializeAddress(drep.address).stakeCredentialHash;

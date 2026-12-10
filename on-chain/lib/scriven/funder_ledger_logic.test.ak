@@ -1,6 +1,4 @@
-//// Security tests for `funder_ledger` (spec/funder_ledger.md, test 11).
-////
-//// Every rejecting test changes exactly one thing from a passing deposit.
+//// Security tests for `funder_ledger`; each rejection changes one thing from a passing deposit.
 
 use aiken/interval
 use cardano/address.{Address, Script, from_script, from_verification_key}

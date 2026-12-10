@@ -1,6 +1,4 @@
-//// Security tests for `scriven_admin` (spec/scriven_admin.md, tests 12–16).
-////
-//// Every rejecting test changes exactly one thing from a passing transaction.
+//// Security tests for `scriven_admin`; each rejection changes one thing from a passing tx.
 
 use aiken/interval
 use cardano/address.{Address, Script, from_script, from_verification_key}
@@ -269,8 +267,7 @@ test t15_close_with_unregistrations_accepted() {
 // -------------------------------------- 16. UpdatePermissions never passes
 
 test t16_update_permissions_rejected() fail {
-  // Wallet spent and recreated without burning its NFT (an UpdatePermissions
-  // or any other non-Close use of the admin).
+  // Wallet spent and recreated without burning its NFT, as UpdatePermissions would.
   let wallet = wallet_input(wallet_hash, vault, 0)
   run(
     Transaction {

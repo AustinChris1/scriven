@@ -1,7 +1,4 @@
-//// Security tests for `vote_gate` (spec/vote_gate.md, tests 1–10).
-////
-//// Every rejecting test changes exactly one thing from a passing transaction,
-//// so a broken fixture cannot make a rejection pass by accident.
+//// Security tests for `vote_gate`; each rejection changes one thing from a passing tx.
 
 use aiken/interval.{Finite, Interval, IntervalBound, PositiveInfinity}
 use cardano/address.{Credential, Script, VerificationKey, from_script}

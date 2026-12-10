@@ -531,7 +531,7 @@
           "fields": [
             {
               "title": "term_end",
-              "description": "The vault may close from this time on (POSIX ms); equals the vote gate's\n `term_end`.",
+              "description": "POSIX ms from which the vault may close; equals the vote gate's `term_end`.",
               "$ref": "#/definitions/Int"
             },
             {
@@ -559,7 +559,7 @@
           "fields": [
             {
               "title": "funding_end",
-              "description": "Deposits must confirm before this time (POSIX ms); equals the vote\n gate's `term_start`.",
+              "description": "POSIX ms deposits must confirm before; equals the vote gate's `term_start`.",
               "$ref": "#/definitions/Int"
             },
             {
@@ -602,7 +602,7 @@
             },
             {
               "title": "retention_ms",
-              "description": "How long (ms) a paid action is remembered. Must be at least\n `(govActionLifetime + 1) × epoch_length_ms`; Scriven uses twice that.",
+              "description": "Memory of a paid action in ms; at least `(govActionLifetime + 1) * epoch_ms`, Scriven doubles it.",
               "$ref": "#/definitions/Int"
             },
             {

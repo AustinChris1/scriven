@@ -1,6 +1,4 @@
-//// Scriven `scriven_admin`: the smart wallet's admin. Approves only the
-//// one-shot launch and, after the term, a Close that refunds every funder pro
-//// rata. Logic lives in scriven/admin_logic.
+//// `scriven_admin` validator; logic in scriven/admin_logic.
 
 use cardano/address.{Credential}
 use cardano/assets.{AssetName}
@@ -14,8 +12,7 @@ validator scriven_admin(
   wallet_token_name: AssetName,
   config: AdminConfig,
 ) {
-  /// Registration only; it can never be deregistered, so no one can remove
-  /// the admin's stake credential to block the refund Close.
+  /// Registration only: no deregistration, so nobody can block the refund Close.
   publish(_redeemer: Data, certificate: Certificate, _self: Transaction) {
     config_valid(config) && accept_registration(certificate)
   }

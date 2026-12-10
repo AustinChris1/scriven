@@ -1,6 +1,4 @@
-//// Scriven `vote_gate`: the wallet pays its DRep only in a transaction that
-//// carries that DRep's own vote, once per governance action. Logic and state
-//// types live in scriven/vote_gate_logic.
+//// `vote_gate` validator; logic in scriven/vote_gate_logic.
 
 use cardano/address.{Credential, Script}
 use cardano/assets.{AssetName}

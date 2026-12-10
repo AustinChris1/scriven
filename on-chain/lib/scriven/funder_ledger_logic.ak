@@ -1,10 +1,4 @@
-//// Scriven — `funder_ledger`, a stateful depositor withdraw-0 script for the
-//// contracts-library smart wallet.
-////
-//// Records who funded the vault and how much, so `scriven_admin` can refund
-//// every funder pro rata when the vault closes. Deposits are accepted only
-//// before `funding_end` (the start of the DRep's pay term), so all money is in
-//// before any is paid out and the pro-rata split is fair.
+//// Depositor script: credits each deposit to its signer, only before the pay term opens.
 
 use aiken/collection/list
 use aiken/crypto.{ScriptHash, VerificationKeyHash}
@@ -17,8 +11,7 @@ use contracts_library/smart_wallet/withdrawal
 
 /// Compile-time configuration.
 pub type FunderLedgerConfig {
-  /// Deposits must confirm before this time (POSIX ms); equals the vote
-  /// gate's `term_start`.
+  /// POSIX ms deposits must confirm before; equals the vote gate's `term_start`.
   funding_end: Int,
   /// Smallest accepted deposit, in lovelace.
   min_deposit: Lovelace,
@@ -53,8 +46,7 @@ pub fn signed_by(
   }
 }
 
-/// No two funders share an address, so one refund output can never be counted
-/// for two funders.
+/// Unique addresses, so one refund output never counts for two funders.
 pub fn addresses_unique(funders: List<Funder>) -> Bool {
   when funders is {
     [] -> True
@@ -74,9 +66,7 @@ fn wallet_lovelace(
   assets.lovelace_of(sum_at_credential(outputs, wallet, wallet_token_name))
 }
 
-/// Registration (at the wallet's Mint): the ledger starts with exactly one
-/// funder — the deployer, whose key signed — credited with everything the new
-/// wallet holds. So every vault has at least one funder at Close.
+/// At Mint the ledger holds one signing funder credited with all the wallet holds, so Close always has one.
 pub fn initial_state_valid(
   self: Transaction,
   wallet: Credential,
@@ -94,9 +84,7 @@ pub fn initial_state_valid(
   }
 }
 
-/// The single funder credited by going from `current` to `next`: either one
-/// existing entry grows by exactly `delta` (all others unchanged, same order),
-/// or one new entry of exactly `delta` is appended. `None` otherwise.
+/// The one funder that grew by `delta` or was appended with `delta`, everything else unchanged.
 pub fn credited(
   current: List<Funder>,
   next: List<Funder>,
@@ -128,12 +116,7 @@ pub fn credited(
   }
 }
 
-/// Validate one wallet `Deposit`.
-///
-/// > [!WARNING]
-/// > The upper validity bound must be **finite**, and the transaction must
-/// > carry the NFT-bearing wallet input **and** output whose `depositors` map
-/// > lists `own_hash` with a `FunderLedger`; otherwise it **fails**.
+/// Validate one `Deposit`; needs a finite upper bound and the wallet input and output.
 pub fn validate_withdraw(
   self: Transaction,
   wallet: Credential,
