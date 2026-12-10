@@ -18,7 +18,7 @@ import { TxStatus } from "../components/TxStatus";
 import { Button, Field, inputClass, Notice } from "../components/ui";
 import { ADA, ada, ctx, errorMessage, NETWORK, provider } from "../lib/chain";
 import { useAsync } from "../lib/hooks";
-import { useTx, waitForTx, walletSubmitter } from "../lib/tx";
+import { submitOrFind, useTx, waitForTx } from "../lib/tx";
 import { drepRegistered } from "../lib/vaults";
 import { type Connected, useWallet } from "../lib/wallet";
 
@@ -169,7 +169,7 @@ export function Launch() {
         const split = await buildSeedSplit(ctx, payer);
         if (split) {
           await split.sign();
-          await split.submit({ submitter: walletSubmitter(wallet.api) });
+          await submitOrFind(split, wallet.api);
           await waitForTx(split.txHash);
           await pause(6000);
         }
@@ -192,7 +192,7 @@ export function Launch() {
         const next = await buildPublishReferenceScripts(ctx, payer, d);
         if (!next) break;
         await next.built.sign();
-        await next.built.submit({ submitter: walletSubmitter(wallet.api) });
+        await submitOrFind(next.built, wallet.api);
         await waitForTx(next.built.txHash);
         d = { ...d, referenceScripts: { ...d.referenceScripts, ...next.refs } };
         const s: Saved = { owner: wallet.address, deployment: d, initial: initialLovelace };
@@ -204,7 +204,7 @@ export function Launch() {
       mark(2, "active");
       const step2 = await buildLaunchStep2(ctx, payer, d, initialLovelace);
       await step2.sign();
-      await step2.submit({ submitter: walletSubmitter(wallet.api) });
+      await submitOrFind(step2, wallet.api);
       await waitForTx(step2.txHash);
       mark(2, "done");
       localStorage.removeItem(STORE);

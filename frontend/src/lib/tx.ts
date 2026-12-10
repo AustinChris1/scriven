@@ -25,6 +25,19 @@ export async function waitForTx(hash: string, timeoutMs = 300_000): Promise<void
   throw new Error("The transaction was submitted but not seen on chain within 5 minutes.");
 }
 
+/** Submit through the wallet; if it reports an error, still accept the transaction once it is seen on chain. */
+export async function submitOrFind(built: BuiltTx, api?: Cip30Api): Promise<void> {
+  try {
+    await built.submit(api ? { submitter: walletSubmitter(api) } : undefined);
+  } catch (e) {
+    try {
+      await waitForTx(built.txHash, 120_000);
+    } catch {
+      throw e;
+    }
+  }
+}
+
 export type TxStep = "idle" | "building" | "signing" | "submitting" | "confirming" | "done" | "error";
 
 export type TxRun = {
@@ -50,7 +63,7 @@ export function useTx(): TxRun {
       setStep("signing");
       await built.sign();
       setStep("submitting");
-      await built.submit(wallet ? { submitter: walletSubmitter(wallet.api) } : undefined);
+      await submitOrFind(built, wallet?.api);
       setTxHash(built.txHash);
       setStep("confirming");
       await waitForTx(built.txHash);
