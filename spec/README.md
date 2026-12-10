@@ -21,5 +21,9 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
+- [`scriven.md`](scriven.md): the Scriven vault: a contracts-library smart
+  wallet that pays a DRep only with its own vote, once per governance action,
+  and refunds funders pro rata. Validators `vote_gate`, `funder_ledger`,
+  `scriven_admin`; their invariants; known limits.
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+  generated project (kept as the scaffold's reference example).
