@@ -267,8 +267,10 @@ function VotePanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: V
 
       {fresh.length > 0 && short_ && (
         <Notice tone="void" icon={Coins}>
-          {fresh.length} votes are worth {ada(fresh.length * t.perVote)} ADA, but this claim can pay {ada(payout)} ADA
-          {payout === room ? " (30-day cap)" : ` (the vault keeps ${ada(reserve)} ADA to stay open)`}. Every picked action is still marked paid.
+          {payout === room
+            ? `${fresh.length} votes are worth ${ada(fresh.length * t.perVote)} ADA, but the 30-day cap allows ${ada(payout)} ADA now.`
+            : `${fresh.length} votes are worth ${ada(fresh.length * t.perVote)} ADA, but the vault can only spare ${ada(payout)} ADA: it must keep ${ada(reserve)} ADA to stay on chain.`}{" "}
+          These votes will count as paid, so pick fewer to keep more for refunds.
         </Notice>
       )}
       <div className="grid gap-4 rounded-[12px] border border-line-strong p-4">
