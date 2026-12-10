@@ -34,7 +34,8 @@ export async function loadVaults(): Promise<VaultRow[]> {
     listed = await listDeployments(provider);
   } catch (e) {
     // Blockfrost answers 404 when no transaction carries the label yet.
-    if ((e as { status?: number }).status === 404 || /404/.test(String((e as Error).message))) return [];
+    const text = typeof e === "string" ? e : `${JSON.stringify(e) ?? ""} ${(e as Error)?.message ?? ""}`;
+    if ((e as { status?: number })?.status === 404 || /\b404\b|Not Found/.test(text)) return [];
     throw e;
   }
   return mapLimit(listed, 3, async (l) => ({ ...l, vault: await fetchVault(provider, l.deployment).catch(() => null) }));
