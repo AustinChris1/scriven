@@ -49,6 +49,7 @@ the ledger and the validators, and changes no ledger rule.
 | `vote_gate` | **Scriven** | Spender: pay only with the DRep's vote, once per action. |
 | `funder_ledger` | **Scriven** | Depositor: who funded and how much. |
 | `scriven_admin` | **Scriven** | The wallet's admin: launch once, close with refunds, nothing else. |
+| `protocol_fee` | **Scriven**, optional | Spender: a fixed share of every payout goes to the protocol treasury. |
 
 Parameter cycle: the wallet's hash depends on its `admin`, and `vote_gate` and
 `funder_ledger` take the wallet's credential, so they are derived in that
@@ -145,15 +146,36 @@ least `pot − Σ those shares` (rounding and dust).
 Every other use is rejected. The library's `UpdatePermissions` keeps the NFT,
 so it never passes: `vote_gate` can never be removed.
 
+### `protocol_fee` (withdraw-0 spender, optional)
+
+Parameters: `wallet`, `wallet_token_name`,
+`config: ProtocolFeeConfig { fee_bps, treasury: Address }`.
+
+State: a constant marker in `spenders`; the library's stateless helpers
+reject any rewrite of it.
+
+`publish`: `reference_publish` (Spender). Registration requires
+`0 < fee_bps <= 1000` (at most 10%).
+
+`withdraw` (every wallet Spend): lovelace paid to outputs at exactly
+`treasury` (payment and stake credential) `>= floor(outflow × fee_bps / 10000)`,
+where `outflow` is the same net wallet outflow `vote_gate` measures. The fee
+comes out of the payout, so the DRep receives `outflow − fee`. When the fee is
+below the ledger's minimum UTxO the builder tops the treasury output up to
+1 ADA from the DRep's own inputs; the script only checks the lower bound.
+
+A vault launched without a fee simply does not register it, so existing vaults
+and their script hashes are unaffected.
+
 ## Transactions
 
 | Transaction | Signed by | Contents |
 |---|---|---|
 | Launch 1 | DRep | Settings `launchParts` (seed A) with `WalletConfig { [DRep key], 1 }`; register `scriven_admin`. Seed B is kept out of coin selection. |
-| Launch 2 | DRep | Admin withdraw-0; register `vote_gate`, period limit, `fee_cap`, `funder_ledger`; mint the wallet NFT spending seed B; vault output with the initial datum and the DRep credited with its lovelace. |
+| Launch 2 | DRep | Admin withdraw-0; register `vote_gate`, period limit, `fee_cap`, `protocol_fee` (if set), `funder_ledger`; mint the wallet NFT spending seed B; vault output with the initial datum and the DRep credited with its lovelace. |
 | Deposit | Funder | Library `walletDepositParts` + `funder_ledger` withdraw-0 + the funder's signature + upper bound before `term_start`. |
-| Vote and claim | DRep | Conway `vote` part + library `walletSpendParts` (Settings reference input, DRep signature, `vote_gate`, period limit, `fee_cap` withdraw-0s), payout to the DRep. |
-| Close | Anyone | Library `walletCloseParts` (admin withdraw-0, unregister the four delegated scripts, burn) + lower bound at `term_end` + one refund output per funder share; fee fixed in the body. |
+| Vote and claim | DRep | Conway `vote` part + library `walletSpendParts` (Settings reference input, DRep signature, `vote_gate`, period limit, `fee_cap`, `protocol_fee` withdraw-0s), payout to the DRep, protocol fee to the treasury. |
+| Close | Anyone | Library `walletCloseParts` (admin withdraw-0, unregister the delegated scripts, burn) + lower bound at `term_end` + one refund output per funder share; fee fixed in the body. |
 
 ## Invariants
 
@@ -170,6 +192,8 @@ so it never passes: `vote_gate` can never be removed.
    computed over the same pool.
 7. **Always closable.** No script needed by Close can be deregistered out of
    band, and Close does not read Settings.
+8. **Fee on pay only.** The protocol fee is a share of payouts. Deposits and
+   Close refunds pay none.
 
 ## Known limits
 
@@ -184,7 +208,10 @@ so it never passes: `vote_gate` can never be removed.
   times per epoch.
 - **Library beta.** The contracts-library smart wallet is pre-release (v0.x)
   and unaudited; so is Scriven.
-- **Keeper reward.** The four script stake deposits (4 × `keyDeposit`) go to
-  whoever submits the Close.
+- **Keeper reward.** The delegated scripts' stake deposits (4 or 5 ×
+  `keyDeposit`) go to whoever submits the Close.
+- **Treasury outputs count once.** `protocol_fee` sums every output at the
+  treasury address, so a treasury must not also be the payee; otherwise the
+  payout itself satisfies the fee check.
 - **Funders verify before funding.** The deployment record is public;
   `verifyVault` re-derives every script hash and checks it against the chain.

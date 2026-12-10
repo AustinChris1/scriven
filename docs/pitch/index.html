@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Scriven pitch</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<style>/* Palette: ink #0F1B2D · paper #F4F1EA · paper-2 #EAE5D9 · teal #1A7F64 (on paper) / #5FD1AE (on ink)
+   Body: #3E4A5C on paper, #B8C4D6 on ink. Type scale: 112 / 64 / 40 / 30 / 24. */
+
+section {
+  padding: 128px;
+  background: #F4F1EA;
+  color: #3E4A5C;
+  font-family: 'Inter', Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+section.ink { background: #0F1B2D; color: #B8C4D6; }
+section.paper2 { background: #EAE5D9; }
+section.has-source { padding: 128px 128px 160px; }
+
+h1, h2, h3 { font-family: 'Space Grotesk', Arial, sans-serif; color: #0F1B2D; margin: 0; }
+section.ink h1, section.ink h2, section.ink h3 { color: #F4F1EA; }
+
+h1 { font-size: 112px; font-weight: 700; line-height: 1.02; letter-spacing: -0.02em; }
+h2 { font-size: 64px; font-weight: 600; line-height: 1.08; letter-spacing: -0.01em; margin-bottom: 48px; }
+h3 { font-size: 30px; font-weight: 600; line-height: 1.25; margin-bottom: 12px; }
+
+p { margin: 0; font-size: 30px; line-height: 1.4; }
+.eyebrow { font-size: 24px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #1A7F64; margin-bottom: 28px; }
+section.ink .eyebrow { color: #5FD1AE; }
+.lead { font-size: 40px; line-height: 1.3; color: #3E4A5C; }
+section.ink .lead { color: #B8C4D6; }
+.small { font-size: 24px; line-height: 1.4; }
+.mono { font-family: 'JetBrains Mono', 'Courier New', monospace; }
+.accent { color: #1A7F64; }
+section.ink .accent { color: #5FD1AE; }
+.strong { color: #0F1B2D; font-weight: 600; }
+section.ink .strong { color: #F4F1EA; }
+
+.source { position: absolute; left: 128px; bottom: 64px; width: 1664px; font-size: 24px; color: #5B6577; }
+section.ink .source { color: #8C9AB0; }
+
+/* Cover */
+.cover-title { font-size: 112px; margin-bottom: 36px; }
+.cover-line { width: 1300px; }
+.record { margin-top: 64px; padding: 28px 36px; border-left: 6px solid #1A7F64; background: #EAE5D9; font-size: 24px; color: #0F1B2D; width: 1300px; }
+.spacer { flex: 1; }
+.cover-foot { font-size: 24px; color: #5B6577; }
+
+/* Tables */
+table.data { border-collapse: collapse; width: 1664px; }
+table.data th { font-size: 24px; font-weight: 600; text-align: left; color: #5B6577; padding: 14px 20px; border-bottom: 2px solid #0F1B2D; }
+table.data td { font-size: 28px; padding: 16px 20px; border-bottom: 1px solid #CFC8B8; color: #0F1B2D; }
+table.data td.num, table.data th.num { text-align: right; }
+table.data tr.hl td { background: #DDEFE7; }
+
+/* Big numbers */
+.versus { display: flex; gap: 96px; align-items: flex-start; margin-top: 24px; }
+.stat { width: 480px; }
+.stat .big { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 112px; font-weight: 700; line-height: 1; color: #F4F1EA; }
+.stat .big.hot { color: #5FD1AE; }
+.stat .label { font-size: 30px; margin-top: 16px; color: #B8C4D6; }
+
+/* Cards */
+.cards { display: flex; gap: 32px; }
+.card { flex: 1; background: #FBF9F4; border: 2px solid #D8D1C1; border-radius: 16px; padding: 40px; }
+section.paper2 .card { background: #F4F1EA; }
+.card .kicker { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 64px; font-weight: 700; color: #1A7F64; line-height: 1; margin-bottom: 20px; }
+.card p { font-size: 28px; }
+.card .quote { font-style: italic; color: #0F1B2D; }
+
+/* Mechanism */
+.flow { display: flex; align-items: center; gap: 28px; }
+.tx { background: #0F1B2D; border-radius: 16px; padding: 36px; width: 600px; }
+.tx .tx-label { font-size: 24px; color: #8C9AB0; margin-bottom: 20px; }
+.chip { background: #1C2C44; border-radius: 10px; padding: 18px 24px; font-size: 28px; color: #F4F1EA; margin-bottom: 14px; }
+.chip.last { margin-bottom: 0; }
+.chip .accent { color: #5FD1AE; }
+.node { background: #FBF9F4; border: 2px solid #1A7F64; border-radius: 16px; padding: 32px; width: 400px; }
+.node p { font-size: 28px; }
+.arrow { width: 72px; height: 36px; background: #1A7F64; flex: none; }
+.rules { display: flex; gap: 24px; margin-top: 56px; }
+.rule { flex: 1; border-top: 4px solid #1A7F64; padding-top: 20px; }
+.rule p { font-size: 26px; }
+
+/* Security */
+.split { display: flex; gap: 64px; }
+.finding { width: 560px; flex: none; }
+.finding .big-claim { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 40px; font-weight: 600; line-height: 1.2; color: #F4F1EA; margin-bottom: 28px; }
+.defenses { flex: 1; }
+.def { display: flex; gap: 24px; padding: 18px 0; border-bottom: 1px solid #2A3B55; }
+.def .threat { width: 300px; flex: none; font-size: 26px; font-weight: 600; color: #F4F1EA; }
+.def .fix { flex: 1; font-size: 26px; color: #B8C4D6; }
+
+/* Library */
+.cols { display: flex; gap: 32px; }
+.col { flex: 1; border-radius: 16px; padding: 40px; }
+.col.lib { background: #FBF9F4; border: 2px solid #D8D1C1; }
+.col.new { background: #0F1B2D; }
+.col.new h3 { color: #F4F1EA; }
+.col ul { margin: 0; padding-left: 32px; }
+.col li { font-size: 28px; line-height: 1.5; color: #0F1B2D; }
+.col.new li { color: #F4F1EA; }
+.col .note { font-size: 24px; color: #5B6577; margin-top: 16px; }
+.col.new .note { color: #B8C4D6; }
+.footline { margin-top: 40px; font-size: 28px; color: #0F1B2D; }
+
+/* Demo steps */
+.steps { display: flex; gap: 20px; }
+.step { flex: 1; background: #FBF9F4; border: 2px solid #D8D1C1; border-radius: 16px; padding: 32px 28px; }
+.step .n { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 40px; font-weight: 700; color: #1A7F64; margin-bottom: 12px; }
+.step p { font-size: 26px; }
+.step .out { margin-top: 20px; font-size: 24px; font-weight: 600; padding: 8px 14px; border-radius: 8px; display: inline-block; }
+.out.ok { background: #DDEFE7; color: #0F5C47; }
+.out.no { background: #F3DCCB; color: #8A3B12; }
+
+/* Closing */
+.closing { margin-top: 56px; font-family: 'Space Grotesk', Arial, sans-serif; font-size: 40px; font-weight: 600; color: #0F1B2D; }
+
+/* Motion: plain rules are the finished look */
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+.rise { animation: rise 600ms ease-out both; }
+.d1 { animation-delay: 120ms; }
+.d2 { animation-delay: 240ms; }
+.d3 { animation-delay: 360ms; }
+.d4 { animation-delay: 480ms; }
+.d5 { animation-delay: 600ms; }
+</style>
+<style>
+@page { size: 1920px 1080px; margin: 0; }
+html, body { margin: 0; padding: 0; background: #F4F1EA; }
+* { animation: none !important; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+section { position: relative; width: 1920px; height: 1080px; overflow: hidden; page-break-after: always; break-after: page; }
+section:last-of-type { page-break-after: auto; break-after: auto; }
+.arrowshape { clip-path: polygon(0 32%, 58% 32%, 58% 0, 100% 50%, 58% 100%, 58% 68%, 0 68%); }
+</style>
+</head><body>
+<section id="cover">
+<p class="eyebrow">Cardano DevX Hackathon · December 2026</p>
+<h1 class="cover-title">Scriven</h1>
+<p class="lead cover-line">A DRep gets paid only in the transaction that records their vote.</p>
+<p class="record mono">one tx = vote(this DRep, action) + spend(vault) → paid once per action</p>
+<div class="spacer"></div>
+<p class="cover-foot">Austin Chris · Built on ContractsLibrary’s smart wallet · scriven-tau.vercel.app</p>
+</section>
+
+<section id="problem" class="has-source">
+<p class="eyebrow">The problem</p>
+<h2>Silence counts as No</h2>
+<p class="lead" style="margin-bottom:48px;">A treasury withdrawal needs Yes from 67% of active DRep stake. An active DRep who doesn’t vote counts against it.</p>
+<table class="data">
+<tr><th>Open treasury withdrawal</th><th class="num">Ask (ADA)</th><th class="num">Yes, formal tally</th><th class="num">Yes among Yes/No votes</th><th class="num">Silent DRep stake</th></tr>
+<tr><td class="mono">gov_action1pkdqx3…</td><td class="num">2,317,500</td><td class="num">18.82%</td><td class="num">54.2%</td><td class="num">62.4%</td></tr>
+<tr><td class="mono">gov_action1kqzhzf…</td><td class="num">3,120,000</td><td class="num">0.64%</td><td class="num">1.8%</td><td class="num">60.8%</td></tr>
+<tr class="hl"><td class="mono">gov_action1ddqf0p…</td><td class="num">600,000</td><td class="num">50.05%</td><td class="num">96.8%</td><td class="num">45.4%</td></tr>
+<tr><td class="mono">gov_action18q2lm8…</td><td class="num">24,995,775</td><td class="num">9.64%</td><td class="num">18.4%</td><td class="num">44.2%</td></tr>
+</table>
+<p class="source">Source: Koios mainnet proposal_voting_summary, epoch 672, 10 Dec 2026. Silent stake = share of the stake that decides the action held by active DReps who have not voted.</p>
+</section>
+
+<section id="blocker" class="ink has-source">
+<p class="eyebrow">One live action, 600,000 ADA</p>
+<h2>Voters said Yes. Silence said No.</h2>
+<div class="versus">
+<div class="stat"><p class="big">2,102M</p><p class="label">ADA of DRep stake voted Yes</p></div>
+<div class="stat"><p class="big">70M</p><p class="label">ADA voted No</p></div>
+<div class="stat"><p class="big hot">1,906M</p><p class="label">ADA of active DRep stake never voted</p></div>
+</div>
+<p class="lead" style="margin-top:72px;">96.8% of the votes cast are Yes. On the formal tally it sits at <span class="strong">50.05%</span>, short of the 67% bar.</p>
+<p class="source mono">gov_action1ddqf0puqav2lg3uxx2dnnj287hlnw93yvnkyj37ul764myfe4hrsq7exfux · Koios, 10 Dec 2026</p>
+</section>
+
+<section id="unfixed" class="paper2 has-source">
+<p class="eyebrow">Why it isn’t fixed</p>
+<h2>Nothing on chain rewards showing up</h2>
+<div class="cards">
+<div class="card"><p class="kicker">1,046</p><h3>registered DReps</h3><p>The 500 ADA deposit is a registration bond, not a performance bond.</p></div>
+<div class="card"><p class="kicker">CIP-0149</p><h3>A promise in metadata</h3><p class="quote">“Introducing DRep compensation into the ledger will be … an absolutely massive undertaking.”</p></div>
+<div class="card"><p class="kicker">Opt-in</p><h3>So Scriven changes no ledger</h3><p>Funders choose to pay, and get back what isn’t earned.</p></div>
+</div>
+<p class="source">Sources: Koios drep_list (registered), 10 Dec 2026 · CIP-0149 “Optional DRep Compensation”, Proposed, 19 Feb 2025.</p>
+</section>
+
+<section id="mechanism">
+<p class="eyebrow">The mechanism</p>
+<h2>The vote and the pay travel together</h2>
+<div class="flow">
+<div class="tx">
+<p class="tx-label">One transaction, signed by the DRep</p>
+<p class="chip">Vote: <span class="accent">Yes</span> on action A</p>
+<p class="chip last">Spend: 10 ADA from the vault</p>
+</div>
+<div class="arrow arrowshape"></div>
+<div class="node">
+<h3 class="mono">vote_gate</h3>
+<p>Reads <span class="mono">tx.votes</span>, finds this DRep, pays per action not yet paid.</p>
+</div>
+<div class="arrow arrowshape"></div>
+<div class="node">
+<h3>Paid once</h3>
+<p>Action A goes on the vault’s paid list. 2% of the payout goes to the Scriven treasury.</p>
+</div>
+</div>
+<div class="rules">
+<div class="rule"><p class="strong">No vote, no pay</p></div>
+<div class="rule"><p class="strong">Re-vote, no second pay</p></div>
+<div class="rule"><p class="strong">Yes and No pay the same</p></div>
+<div class="rule"><p class="strong">Unspent funds go back pro rata</p></div>
+</div>
+</section>
+
+<section id="security" class="ink has-source">
+<p class="eyebrow">Security</p>
+<h2>What we proved, not claimed</h2>
+<div class="split">
+<div class="finding">
+<p class="big-claim">The ledger accepts a second vote on the same action.</p>
+<p>We checked on a live Conway devnet before designing anything. Naive pay-per-vote can be farmed.</p>
+</div>
+<div class="defenses">
+<div class="def"><p class="threat">Re-vote farming</p><p class="fix">Bounded paid-action list, pruned only after 2 × (lifetime + 1) epochs</p></div>
+<div class="def"><p class="threat">Overspending</p><p class="fix">Per-period cap and fee cap, both library scripts</p></div>
+<div class="def"><p class="threat">Draining via Close</p><p class="fix">Script admin: Close only after the term, only as pro-rata refunds</p></div>
+<div class="def"><p class="threat">Removing vote_gate</p><p class="fix">Config changes rejected for the wallet’s whole life</p></div>
+<div class="def"><p class="threat">Skipping the fee</p><p class="fix"><span class="mono">protocol_fee</span> runs on every payout, capped at 10% by the validator</p></div>
+</div>
+</div>
+<p class="source">49 on-chain attack tests and 4 devnet attacks, all rejected · CIP-1694: “Correctly submitted votes override any older votes for the same credential and role.”</p>
+</section>
+
+<section id="library">
+<p class="eyebrow">Built on ContractsLibrary</p>
+<h2>Library parts unchanged, four new scripts</h2>
+<div class="cols">
+<div class="col lib">
+<h3>ContractsLibrary, unchanged</h3>
+<ul>
+<li><span class="mono">smart_wallet</span>, the vault</li>
+<li><span class="mono">settings</span>, the DRep as the one signer</li>
+<li><span class="mono">lovelace_spending_period_limit</span></li>
+<li><span class="mono">fee_cap</span></li>
+<li>withdraw-0 publish and withdraw helpers</li>
+<li><span class="mono">no_hidden_outflows</span></li>
+</ul>
+<p class="note">contracts-library-aiken v0.2.0 · @contracts-library/meshjs</p>
+</div>
+<div class="col new">
+<h3>New for Scriven</h3>
+<ul>
+<li><span class="mono">vote_gate</span>: pays only against this DRep’s vote</li>
+<li><span class="mono">funder_ledger</span>: records who funded what</li>
+<li><span class="mono">scriven_admin</span>: frozen rules, refund-only Close</li>
+<li><span class="mono">protocol_fee</span>: the business model, enforced</li>
+</ul>
+<p class="note">The admin can’t know the wallet’s hash, because the wallet’s hash depends on the admin. It recognises the wallet by the wallet’s own NFT instead.</p>
+</div>
+</div>
+<p class="footline">Scaffolded with <span class="mono">cardano-init</span> (Aiken, MeshJS, Yaci DevKit). The first commit is the untouched scaffold.</p>
+</section>
+
+<section id="business" class="paper2 has-source">
+<p class="eyebrow">Business model</p>
+<h2>Scriven earns when a DRep votes</h2>
+<div class="cards">
+<div class="card"><p class="kicker">2%</p><h3>Protocol fee on payouts</h3><p>Compiled into each vault at launch and checked by <span class="mono">protocol_fee</span> on every claim. Funders see it before they fund. Deposits and refunds pay nothing.</p></div>
+<div class="card"><p class="kicker">10 ADA</p><h3>Keeper per Close</h3><p>Whoever closes a vault keeps its five script stake deposits (5 × 2 ADA on mainnet). A Scriven keeper closes every vault on time and refunds funders.</p></div>
+<div class="card"><p class="kicker">B2B</p><h3>Programs as a service</h3><p>Treasury-funded or foundation DRep-participation budgets launched and reported on through Scriven, paying the same on-chain fee.</p></div>
+</div>
+<p class="source">The fee and keeper reward are live in the code today; the fee is capped at 10% by the validator and fixed per vault, so it can never rise on existing funders.</p>
+</section>
+
+<section id="numbers" class="has-source">
+<p class="eyebrow">Possible profitability</p>
+<h2>Fee revenue scales with participation</h2>
+<table class="data">
+<tr><th>Scenario (assumptions, not traction)</th><th class="num">DReps</th><th class="num">Pay per vote</th><th class="num">Paid votes / month</th><th class="num">Payouts / year</th><th class="num">Scriven 2% / year</th></tr>
+<tr><td>Pilot, community funded</td><td class="num">50</td><td class="num">10 ADA</td><td class="num">8</td><td class="num">48,000 ADA</td><td class="num">960 ADA</td></tr>
+<tr><td>Program, foundation funded</td><td class="num">300</td><td class="num">20 ADA</td><td class="num">10</td><td class="num">720,000 ADA</td><td class="num">14,400 ADA</td></tr>
+<tr class="hl"><td>Treasury-funded participation budget</td><td class="num">1,000</td><td class="num">25 ADA</td><td class="num">12</td><td class="num">3,600,000 ADA</td><td class="num">72,000 ADA</td></tr>
+</table>
+<p class="lead" style="margin-top:56px;">Running costs are a static web app and an indexer key: no servers hold funds, every vault pays its own transaction fees, so almost all fee revenue is margin.</p>
+<p class="source">1,046 registered DReps on mainnet (Koios, 10 Dec 2026). The open withdrawals on the problem slide ask for 31M ADA; a 3.6M ADA participation budget would be about 12% of that.</p>
+</section>
+
+<section id="demo" class="paper2 has-source">
+<p class="eyebrow">Proof</p>
+<h2>Running on preprod and on a devnet</h2>
+<div class="steps">
+<div class="step"><p class="n">1</p><h3>Launch</h3><p>A DRep launches a vault from the web app with a CIP-95 wallet.</p><p class="out ok">Preprod</p></div>
+<div class="step"><p class="n">2</p><h3>Fund</h3><p>Two funders deposit before the term starts.</p><p class="out ok">Preprod</p></div>
+<div class="step"><p class="n">3</p><h3>Vote and claim</h3><p>Vote and payout in one transaction, 2% to the treasury.</p><p class="out ok">Paid</p></div>
+<div class="step"><p class="n">4</p><h3>Cheats</h3><p>Re-vote, no vote, over the cap, skipping the fee.</p><p class="out no">Rejected</p></div>
+<div class="step"><p class="n">5</p><h3>Close</h3><p>After the term, anyone closes the vault.</p><p class="out ok">Refunded pro rata</p></div>
+</div>
+<p class="source">Preprod vault ab37c0fb… with deposits c8b81d81… and 8bf34301… · Steps 3 to 5 run on a Yaci Conway devnet in <span class="mono">just test</span>; transaction links in the README.</p>
+</section>
+
+<section id="next">
+<p class="eyebrow">Where it goes</p>
+<h2>After the hackathon</h2>
+<div class="cards">
+<div class="card"><h3>Other voters</h3><p>The same check pays Constitutional Committee hot keys and stake pools. They vote through the same transaction field.</p></div>
+<div class="card"><h3>Bigger vaults</h3><p>Many DReps per vault, stablecoin funding, and a keeper that closes every vault on time.</p></div>
+<div class="card"><h3>Mainnet</h3><p>An audit of the four Scriven scripts, then a pilot with a funder pool and a handful of DReps.</p></div>
+</div>
+<p class="closing">Scriven: paid when the ledger writes down your vote.</p>
+</section>
+
+</body></html>

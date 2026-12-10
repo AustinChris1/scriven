@@ -2,9 +2,9 @@
 
 **A DRep is paid only in the transaction that carries their own vote, once per governance action, and funders get the rest back pro rata.**
 
-Live on preprod: **https://scriven-tau.vercel.app**
+Live on preprod: **https://scriven-tau.vercel.app** · Pitch and business model: [docs/scriven-pitch.pdf](docs/scriven-pitch.pdf)
 
-Scriven is a [ContractsLibrary](https://github.com/input-output-hk/contracts-library) smart wallet with three new Aiken scripts. Funders lock ADA in a vault for one DRep. The DRep can take `per_vote` from the vault only in a transaction whose Conway `votes` field contains that DRep's own vote, at most once per action. After the term, anyone can close the vault and every funder is refunded their share of what is left.
+Scriven is a [ContractsLibrary](https://github.com/input-output-hk/contracts-library) smart wallet with four new Aiken scripts. Funders lock ADA in a vault for one DRep. The DRep can take `per_vote` from the vault only in a transaction whose Conway `votes` field contains that DRep's own vote, at most once per action. After the term, anyone can close the vault and every funder is refunded their share of what is left.
 
 The mark is one unbroken signature stroke ending in a seal: signed once, paid once.
 
@@ -18,13 +18,17 @@ The mark is one unbroken signature stroke ending in a seal: signed once, paid on
 
 A treasury withdrawal needs Yes from 67% of active DRep stake, and an active DRep who stays silent counts against it. Nothing on chain rewards a DRep for showing up. CIP-0149 describes DRep pay as metadata only. Scriven makes the pay conditional on the vote itself, enforced by the ledger and the validators, with no ledger change.
 
+## Business model
+
+A vault can compile in a protocol fee (2% on the live app), which the `protocol_fee` script enforces on every payout and never on deposits or refunds. Whoever closes a vault keeps its script stake deposits, which pays for a keeper that closes every vault on time. Revenue scenarios are in the [pitch](docs/scriven-pitch.pdf).
+
 ## How a vault lives
 
 | Step | Who | What the chain enforces |
 |---|---|---|
 | Launch | DRep | Rules are compiled into the scripts; the admin approves no permission change, so they are frozen. |
 | Fund | Anyone | Deposits only before `term_start`; each is credited to the address that signs. |
-| Vote and claim | DRep | One transaction: a Conway vote plus a payout of at most `per_vote` for each action not yet paid. |
+| Vote and claim | DRep | One transaction: a Conway vote plus a payout of at most `per_vote` for each action not yet paid, less the protocol fee if the vault has one. |
 | Re-vote | DRep | Allowed by the ledger, but the action is already recorded as paid, so no second payout. |
 | Close | Anyone | Only after `term_end`; every funder must receive `floor(pot * amount / total)`; the closer keeps the script deposits. |
 
@@ -39,6 +43,7 @@ A treasury withdrawal needs Yes from 67% of active DRep stake, and an active DRe
 | [`vote_gate`](on-chain/lib/scriven/vote_gate_logic.ak): spender, pays only with the DRep's vote, once per action | New |
 | [`funder_ledger`](on-chain/lib/scriven/funder_ledger_logic.ak): depositor, records who funded and how much | New |
 | [`scriven_admin`](on-chain/lib/scriven/admin_logic.ak): the wallet's admin, launch once and close with refunds, nothing else | New |
+| [`protocol_fee`](on-chain/lib/scriven/protocol_fee_logic.ak): optional spender, a fixed share (2% on the live app) of every payout goes to the Scriven treasury | New |
 | [`off-chain/src/scriven.ts`](off-chain/src/scriven.ts): derives every script from a public record, builds every transaction as Mesh 2 parts | New |
 | [`frontend/`](frontend): the web app | New |
 
@@ -82,10 +87,10 @@ Requirements: [Aiken](https://aiken-lang.org) v1.1.24, Node 22+, pnpm, [just](ht
 
 ```bash
 just build                       # on-chain first, so the blueprint exists
-just test                        # 74 Aiken checks, then the off-chain tests
+just test                        # 84 Aiken checks, then the off-chain tests
 ```
 
-`just test` also starts a throwaway Yaci devnet and runs the Scriven end-to-end test on it with real Conway governance: register a DRep, propose three actions, launch, two deposits, vote and claim, then a rejected re-vote, a rejected vote-less claim and a rejected payout over the period cap, and finally a close with exact pro-rata refunds. Against a devnet you keep running:
+`just test` also starts a throwaway Yaci devnet and runs the Scriven end-to-end test on it with real Conway governance: register a DRep, propose three actions, launch a vault with a 2% protocol fee, two deposits, a rejected claim that skips the fee, vote and claim with the fee paid to the treasury, then a rejected re-vote, a rejected vote-less claim and a rejected payout over the period cap, and finally a close with exact pro-rata refunds. Against a devnet you keep running:
 
 ```bash
 just -f devnet/Justfile dev      # leave running
@@ -109,16 +114,18 @@ The app reads chain data through a small server proxy ([`frontend/api/bf.ts`](fr
 - **Frozen rules.** The admin script approves only Launch and a refunding Close; the library's `UpdatePermissions` can never pass, so `vote_gate` cannot be removed.
 - **Always closable.** The admin's stake credential can never be deregistered, and Close does not read Settings.
 - **Single vault UTxO.** One claim per block, which is plenty for one DRep.
+- **Protocol fee.** Compiled in at launch like every other rule, capped at 10% by the validator, and charged only on payouts, never on deposits or refunds. It counts every output at the treasury address, so the treasury must never be the payee.
 - **Reference scripts.** The vault's scripts are published once as reference scripts at an unspendable address so every later transaction stays small; that min-UTxO ADA is spent for good.
 - **Pre-release.** The ContractsLibrary smart wallet is v0.x and unaudited, and so is Scriven.
 
 ## Layout
 
 ```
-on-chain/     Aiken: vote_gate, funder_ledger, scriven_admin, and their tests
+on-chain/     Aiken: vote_gate, funder_ledger, scriven_admin, protocol_fee, and their tests
 off-chain/    TypeScript (Mesh 2): script derivation, chain reads, transaction builders, devnet e2e
 frontend/     Vite + React web app and the Vercel indexer proxy
 spec/         Protocol specification
+docs/         Pitch deck (PDF and its HTML source)
 devnet/       Yaci DevKit local chain
 blueprint/    CIP-57 blueprint shared by on-chain and off-chain
 ```
