@@ -37,9 +37,7 @@ export async function loadVaults(): Promise<VaultRow[]> {
     if ((e as { status?: number }).status === 404 || /404/.test(String((e as Error).message))) return [];
     throw e;
   }
-  return Promise.all(
-    listed.map(async (l) => ({ ...l, vault: await fetchVault(provider, l.deployment).catch(() => null) })),
-  );
+  return mapLimit(listed, 3, async (l) => ({ ...l, vault: await fetchVault(provider, l.deployment).catch(() => null) }));
 }
 
 export async function loadVault(id: string) {
@@ -47,6 +45,20 @@ export async function loadVault(id: string) {
   if (!deployment) throw new Error("No Scriven deployment record in that transaction.");
   const vault = await fetchVault(provider, deployment);
   return { deployment, vault };
+}
+
+/** Map with at most `limit` requests in flight, to stay under free-tier indexer rate limits. */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
 }
 
 export type Proposal = GovActionId & { type: string; title: string | null; expiresEpoch: number | null };
@@ -61,19 +73,16 @@ type ProposalDetail = ProposalRow & {
 };
 
 /** Live governance actions a DRep can vote on now, newest first. */
-export async function activeProposals(limit = 24): Promise<Proposal[]> {
+export async function activeProposals(limit = 16): Promise<Proposal[]> {
   const rows = (await provider.get(`governance/proposals?order=desc&count=${limit}`)) as ProposalRow[];
-  const details = await Promise.all(
-    rows.map((r) =>
-      (provider.get(`governance/proposals/${r.tx_hash}/${r.cert_index}`) as Promise<ProposalDetail>).catch(() => null),
-    ),
+  const details = await mapLimit(rows, 3, (r) =>
+    (provider.get(`governance/proposals/${r.tx_hash}/${r.cert_index}`) as Promise<ProposalDetail>).catch(() => null),
   );
   const live = details.filter(
     (d): d is ProposalDetail =>
       !!d && !d.ratified_epoch && !d.enacted_epoch && !d.dropped_epoch && !d.expired_epoch,
   );
-  return Promise.all(
-    live.map(async (d) => {
+  return mapLimit(live, 3, async (d) => {
       let title: string | null = null;
       try {
         const m = (await provider.get(`governance/proposals/${d.tx_hash}/${d.cert_index}/metadata`)) as {
@@ -91,8 +100,7 @@ export async function activeProposals(limit = 24): Promise<Proposal[]> {
         title,
         expiresEpoch: d.expiration,
       };
-    }),
-  );
+    });
 }
 
 export async function drepRegistered(drepId: string): Promise<boolean> {
