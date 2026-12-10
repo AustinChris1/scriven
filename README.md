@@ -18,6 +18,15 @@ The mark is one unbroken signature stroke ending in a seal: signed once, paid on
 
 A treasury withdrawal needs Yes from 67% of active DRep stake, and an active DRep who stays silent counts against it. Nothing on chain rewards a DRep for showing up. CIP-0149 describes DRep pay as metadata only. Scriven makes the pay conditional on the vote itself, enforced by the ledger and the validators, with no ledger change.
 
+## Screenshots
+
+| Light | Dark |
+|---|---|
+| ![Landing](docs/screenshots/home-light.jpg) | ![Landing](docs/screenshots/home-dark.jpg) |
+| ![A live preprod vault after a vote and claim](docs/screenshots/vault-light.jpg) | ![A live preprod vault after a vote and claim](docs/screenshots/vault-dark.jpg) |
+| ![Verify: every script re-derived in the browser and checked on chain](docs/screenshots/verify-light.jpg) | ![Verify](docs/screenshots/verify-dark.jpg) |
+| ![Docs with the side menu](docs/screenshots/docs-light.jpg) | ![Docs](docs/screenshots/docs-dark.jpg) |
+
 ## Business model
 
 A vault can compile in a protocol fee (2% on the live app), which the `protocol_fee` script enforces on every payout and never on deposits or refunds. Whoever closes a vault keeps its script stake deposits, which pays for a keeper that closes every vault on time. Revenue scenarios are in the [pitch](docs/scriven-pitch.pdf).

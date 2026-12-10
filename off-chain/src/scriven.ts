@@ -574,7 +574,19 @@ export async function verifyVault(
   const s = deriveScripts(d);
   const vault = await fetchVault(fetcher, d);
   const checks: { label: string; ok: boolean }[] = [];
-  checks.push({ label: "Vault UTxO with its NFT exists", ok: vault !== null });
+  if (vault) {
+    checks.push({ label: "Vault UTxO with its NFT exists", ok: true });
+  } else {
+    // No vault UTxO is only healthy if Close burned the NFT, so it can never pay again.
+    let burned = false;
+    try {
+      const a = (await fetcher.get(`assets/${s.walletHash}${d.walletTokenName}`)) as { quantity?: string };
+      burned = a.quantity === "0";
+    } catch {
+      burned = false;
+    }
+    checks.push({ label: burned ? "Vault closed: its NFT is burned, so it can never pay again" : "Vault UTxO with its NFT exists", ok: burned });
+  }
   if (vault) {
     const spenderHashes = vault.spenders.map((e) => e.scriptHash).sort();
     const expected = spenderScripts(s).map(hashOf).sort();
