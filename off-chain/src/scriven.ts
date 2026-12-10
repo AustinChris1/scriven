@@ -694,6 +694,16 @@ function slotTime(builder: TxBuilder, time: number): number {
   return Number(builder.timeAt(builder.slotAt(time)));
 }
 
+/** Launch needs two seed UTxOs: a self-send that splits a single-UTxO wallet, or null if not needed. */
+export async function buildSeedSplit(ctx: ScrivenContext, wallet: TxWallet): Promise<BuiltTx | null> {
+  const builder = new TxBuilder({ network: ctx.network, provider: ctx.provider });
+  const { utxos, changeAddress } = await builder.readPayer(wallet);
+  if (utxos.length >= 2) return null;
+  return builder.build([output({ address: changeAddress, value: { lovelace: 10_000_000n } })], {
+    payer: wallet,
+  });
+}
+
 /** Launch 1/2: Settings with the DRep as sole member, and register the admin before the mint needs it. */
 export async function buildLaunchStep1(
   ctx: ScrivenContext,

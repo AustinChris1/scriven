@@ -7,6 +7,7 @@ import {
   buildLaunchStep1,
   buildLaunchStep2,
   buildPublishReferenceScripts,
+  buildSeedSplit,
   type ScrivenDeployment,
   type ScrivenTerms,
 } from "@scriven";
@@ -162,6 +163,13 @@ export function Launch() {
         d = resume.deployment;
       } else {
         if (!terms) throw new Error("Connect a CIP-95 wallet first.");
+        const split = await buildSeedSplit(ctx, payer);
+        if (split) {
+          await split.sign();
+          await split.submit({ submitter: walletSubmitter(wallet.api) });
+          await waitForTx(split.txHash);
+          await pause(6000);
+        }
         const out: { d?: ScrivenDeployment } = {};
         const hash = await tx.run(async () => {
           const r = await buildLaunchStep1(ctx, payer, terms);
@@ -210,7 +218,7 @@ export function Launch() {
         <h1 className="font-display text-[clamp(2rem,4vw,3rem)] font-semibold tracking-[-0.03em]">Launch a vault</h1>
         <p className="mt-2 max-w-[58ch] text-muted">
           For DReps. Your terms are compiled into the vault's scripts and cannot change after launch. Launching takes three
-          to five signatures and about {ada(30 * ADA, 0)} ADA in refundable script deposits and fees.
+          to six signatures and about {ada(30 * ADA, 0)} ADA in refundable script deposits and fees.
         </p>
 
         <div className="mt-8 grid gap-6">
