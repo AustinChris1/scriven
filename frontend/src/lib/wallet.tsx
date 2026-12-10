@@ -132,6 +132,32 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(STORAGE);
   }, []);
 
+  // CIP-30 has no account-change event, so re-read the address when the tab regains focus.
+  useEffect(() => {
+    if (!wallet) return;
+    let live = true;
+    const check = async () => {
+      try {
+        const address = await toBech32(await wallet.api.getChangeAddress());
+        if (!live || address === wallet.address) return;
+        const drep = await readDrep(wallet.api);
+        if (live) setWallet({ ...wallet, address, drep });
+      } catch {
+        if (live) setWallet(null);
+      }
+    };
+    const onVisible = () => document.visibilityState === "visible" && void check();
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", onVisible);
+    const t = setInterval(check, 5000);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(t);
+    };
+  }, [wallet]);
+
   // Reconnect silently to a wallet the user already approved.
   useEffect(() => {
     const key = localStorage.getItem(STORAGE);
