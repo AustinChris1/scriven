@@ -43,6 +43,8 @@ import {
   buildDeposit,
   drepId,
   buildVoteAndClaim,
+  claimable,
+  vaultReserve,
   protocolFeeOwed,
   CLOSE_FEE,
   deriveScripts,
@@ -179,7 +181,9 @@ function VotePanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: V
   );
   const period = nextPeriodState(vault.period, Date.now(), t.periodMs, 0);
   const room = Math.max(0, t.periodMaxSpend - period.accSpend);
-  const payout = Math.min(fresh.length * t.perVote, room, vault.lovelace);
+  const reserve = vaultReserve(vault.utxo.output.plutusData, fresh.length);
+  const payout = claimable(t, fresh.length, room, vault.lovelace, reserve);
+  const short_ = fresh.length * t.perVote > Math.min(room, vault.lovelace - reserve);
 
   if (phase === "funding") {
     return <Notice icon={Timer}>Pay opens in {until(t.termStart - Date.now())}</Notice>;
@@ -261,6 +265,12 @@ function VotePanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: V
         </Stagger>
       </div>
 
+      {fresh.length > 0 && short_ && (
+        <Notice tone="void" icon={Coins}>
+          {fresh.length} votes are worth {ada(fresh.length * t.perVote)} ADA, but this claim can pay {ada(payout)} ADA
+          {payout === room ? " (30-day cap)" : ` (the vault keeps ${ada(reserve)} ADA to stay open)`}. Every picked action is still marked paid.
+        </Notice>
+      )}
       <div className="grid gap-4 rounded-[12px] border border-line-strong p-4">
         <div className="grid grid-cols-3 gap-3">
           <div>

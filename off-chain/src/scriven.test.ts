@@ -7,6 +7,8 @@ import {
   nextPeriodState,
   periodEnd,
   protocolFeeOwed,
+  claimable,
+  vaultReserve,
   prune,
   refundShares,
 } from "./scriven.js";
@@ -165,5 +167,22 @@ describe("listDeployments", () => {
       ],
     };
     expect(await listDeployments(fetcher as never)).toEqual([]);
+  });
+});
+
+describe("claim limits", () => {
+  const t = { perVote: 5_000_000 } as never;
+  it("reserves the vault's min UTxO, growing with new paid entries", () => {
+    const empty = "00".repeat(442);
+    expect(vaultReserve(empty, 0)).toBeGreaterThan((160 + 442) * 4_310);
+    expect(vaultReserve(empty, 9)).toBeGreaterThan(vaultReserve(empty, 0));
+    // 788 bytes after 7 entries fitted in 5 ADA on preprod; the reserve covers that state.
+    expect(vaultReserve("00".repeat(788), 0)).toBeGreaterThanOrEqual(4_700_000);
+  });
+  it("never pays more than the vault can spare", () => {
+    expect(claimable(t, 9, 50_000_000, 27_000_000, 5_600_000)).toBe(21_400_000);
+    expect(claimable(t, 2, 50_000_000, 27_000_000, 5_600_000)).toBe(10_000_000);
+    expect(claimable(t, 9, 15_000_000, 27_000_000, 5_600_000)).toBe(15_000_000);
+    expect(claimable(t, 1, 50_000_000, 5_000_000, 5_600_000)).toBe(0);
   });
 });

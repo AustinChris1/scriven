@@ -873,6 +873,17 @@ export async function buildDeposit(
 export type VoteChoice = { action: GovActionId; vote: "yes" | "no" | "abstain" };
 
 /** Vote and claim `perVote` per fresh action in one tx; `unsafe` lets tests force rejected payouts. */
+/** Lovelace the vault output must keep after a claim: its min UTxO, with room for the new paid entries, plus a margin. */
+export function vaultReserve(datumHex: string | undefined, newEntries: number, coinsPerByte = 4_310): number {
+  const bytes = 160 + (datumHex?.length ?? 900) / 2 + 50 * newEntries + 160;
+  return Math.ceil((bytes * coinsPerByte) / 100_000) * 100_000 + 300_000;
+}
+
+/** What a claim can pay: per vote, within the period cap, and never below the vault's own reserve. */
+export function claimable(t: ScrivenTerms, fresh: number, room: number, vaultLovelace: number, reserve: number): number {
+  return Math.max(0, Math.min(t.perVote * fresh, room, vaultLovelace - reserve));
+}
+
 export async function buildVoteAndClaim(
   ctx: ScrivenContext,
   wallet: TxWallet,
@@ -910,9 +921,12 @@ export async function buildVoteAndClaim(
   }
   const periodNow = nextPeriodState(vault.period, from, t.periodMs, 0);
   const room = t.periodMaxSpend - periodNow.accSpend;
-  const payout = unsafe?.ignoreCap ? t.perVote * fresh.length : Math.min(t.perVote * fresh.length, room);
-  if (payout <= 0) throw new Error("This period's spending cap is used up.");
+  const held = Number(vault.utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? 0);
+  const reserve = vaultReserve(vault.utxo.output.plutusData, fresh.length);
+  const payout = unsafe?.ignoreCap ? t.perVote * fresh.length : claimable(t, fresh.length, room, held, reserve);
+  if (room <= 0) throw new Error("This period's spending cap is used up.");
   const protocolFee = unsafe?.skipProtocolFee ? 0 : protocolFeeOwed(t, payout);
+  if (payout - protocolFee < 1_000_000) throw new Error("The vault holds too little to pay this claim.");
   const paid =[...kept, ...fresh.map((action) => ({ action, paidAt: until }))];
 
   const change = vault.utxo.output.amount.map((a) =>
