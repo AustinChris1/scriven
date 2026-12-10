@@ -3,8 +3,10 @@
 use aiken/interval.{Finite, Interval, IntervalBound, PositiveInfinity}
 use cardano/address.{Credential, Script, VerificationKey, from_script}
 use cardano/assets
+use cardano/certificate.{RegisterCredential}
 use cardano/governance.{
-  Abstain, DelegateRepresentative, GovernanceActionId, No, Vote, Voter, Yes,
+  Abstain, DelegateRepresentative, GovernanceActionId, NicePoll, No,
+  ProposalProcedure, Vote, Voter, Yes,
 }
 use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction, placeholder,
@@ -12,7 +14,7 @@ use cardano/transaction.{
 use contracts_library/smart_wallet/types.{WalletDatum}
 use scriven/vote_gate_logic.{
   PaidAction, VoteGateConfig, VoteGateState, config_valid, initial_state_valid,
-  prune, validate_withdraw,
+  min_retention_ms, prune, validate_withdraw,
 }
 
 // ------------------------------------------------------------------ fixtures
@@ -35,7 +37,7 @@ const ada: Int = 1_000_000
 
 const per_vote: Int = 10_000_000
 
-const retention: Int = 1_000_000
+const retention: Int = min_retention_ms
 
 const term_start: Int = 1_000
 
@@ -505,7 +507,50 @@ test publish_rejects_bad_config() {
     config_valid(config()),
     !config_valid(VoteGateConfig { ..config(), per_vote: 0 }),
     !config_valid(VoteGateConfig { ..config(), retention_ms: 0 }),
+    !config_valid(VoteGateConfig { ..config(), retention_ms: 1 }),
+    !config_valid(
+      VoteGateConfig { ..config(), retention_ms: min_retention_ms - 1 },
+    ),
     !config_valid(VoteGateConfig { ..config(), max_paid: 0 }),
     !config_valid(VoteGateConfig { ..config(), term_end: term_start }),
   }
+}
+
+// ----------------------------------------- hostile vaults and hidden outflows
+
+test short_memory_vault_cannot_pay() fail {
+  run_with(happy_tx(), VoteGateConfig { ..config(), retention_ms: 1 })
+}
+
+test claim_carrying_a_proposal_rejected() fail {
+  run(
+    Transaction {
+      ..happy_tx(),
+      proposal_procedures: [
+        ProposalProcedure {
+          deposit: 100_000 * ada,
+          return_address: Script(other_drep_key),
+          governance_action: NicePoll,
+        },
+      ],
+    },
+  )
+}
+
+test claim_with_treasury_donation_rejected() fail {
+  run(Transaction { ..happy_tx(), treasury_donation: Some(ada) })
+}
+
+test claim_registering_a_stake_credential_rejected() fail {
+  run(
+    Transaction {
+      ..happy_tx(),
+      certificates: [
+        RegisterCredential {
+          credential: VerificationKey(other_drep_key),
+          deposit: Never,
+        },
+      ],
+    },
+  )
 }

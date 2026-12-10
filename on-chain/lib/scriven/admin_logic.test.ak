@@ -9,7 +9,10 @@ use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction, placeholder,
 }
 use contracts_library/smart_wallet/types.{WalletDatum}
-use scriven/admin_logic.{AdminConfig, largest, refunds_paid, validate_withdraw}
+use scriven/admin_logic.{
+  AdminConfig, close_fee_ceiling, config_valid, largest, min_payout_ceiling,
+  refunds_paid, validate_withdraw,
+}
 use scriven/funder_ledger_logic.{Funder, FunderLedger}
 
 const wallet_hash: ByteArray =
@@ -356,4 +359,36 @@ fn list_append(xs: List<Output>, x: Output) -> List<Output> {
     [] -> [x]
     [y, ..ys] -> [y, ..list_append(ys, x)]
   }
+}
+
+// ----------------------------------------------- hostile admin configurations
+
+test config_bounds() {
+  and {
+    config_valid(config()),
+    config_valid(
+      AdminConfig {
+        ..config(),
+        max_close_fee: close_fee_ceiling,
+        min_payout: min_payout_ceiling,
+      },
+    ),
+    !config_valid(
+      AdminConfig { ..config(), max_close_fee: close_fee_ceiling + 1 },
+    ),
+    !config_valid(
+      AdminConfig { ..config(), min_payout: min_payout_ceiling + 1 },
+    ),
+    !config_valid(AdminConfig { ..config(), min_payout: 0 }),
+    !config_valid(AdminConfig { ..config(), max_close_fee: 0 }),
+  }
+}
+
+test huge_dust_threshold_cannot_skip_refunds() fail {
+  validate_withdraw(
+    close_tx([pay(keeper_key, 80 * ada)]),
+    seed(),
+    token_name,
+    AdminConfig { ..config(), min_payout: 1_000 * ada },
+  )
 }

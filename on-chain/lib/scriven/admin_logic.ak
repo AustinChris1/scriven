@@ -21,9 +21,20 @@ pub type AdminConfig {
   min_payout: Lovelace,
 }
 
-/// The configuration is usable.
+/// Ceiling on `max_close_fee`, so a Close can never be mostly fee.
+pub const close_fee_ceiling: Lovelace = 3_000_000
+
+/// Ceiling on `min_payout`, so a configured dust threshold can never swallow real refunds.
+pub const min_payout_ceiling: Lovelace = 2_000_000
+
+/// The configuration is usable and cannot be set to skip refunds.
 pub fn config_valid(config: AdminConfig) -> Bool {
-  config.max_close_fee > 0 && config.min_payout > 0
+  and {
+    config.max_close_fee > 0,
+    config.max_close_fee <= close_fee_ceiling,
+    config.min_payout > 0,
+    config.min_payout <= min_payout_ceiling,
+  }
 }
 
 /// The wallet hash depends on the admin, so a wallet is recognised as holding its own policy's NFT.

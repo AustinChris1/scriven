@@ -12,6 +12,12 @@ use cardano/governance.{
 use cardano/transaction.{Transaction}
 use contracts_library/smart_wallet/checks.{sum_at_credential}
 use contracts_library/smart_wallet/withdrawal
+use contracts_library/smart_wallet/withdrawal_scripts/hidden_outflow_logic.{
+  no_hidden_outflows,
+}
+
+/// 70 days: twice (lifetime 6 + 1) mainnet epochs of 5 days, so no vault can forget a paid action that can still be voted on.
+pub const min_retention_ms: Int = 6_048_000_000
 
 /// Compile-time configuration of one Scriven vault's vote gate.
 pub type VoteGateConfig {
@@ -21,7 +27,7 @@ pub type VoteGateConfig {
   pay_abstain: Bool,
   /// Maximum lovelace paid per newly paid governance action.
   per_vote: Lovelace,
-  /// Memory of a paid action in ms; at least `(govActionLifetime + 1) * epoch_ms`, Scriven doubles it.
+  /// Memory of a paid action in ms; at least `min_retention_ms`, enforced at registration and on every spend.
   retention_ms: Int,
   /// Maximum number of remembered actions (bounds the datum size).
   max_paid: Int,
@@ -45,7 +51,7 @@ pub type VoteGateState {
 pub fn config_valid(config: VoteGateConfig) -> Bool {
   and {
     config.per_vote > 0,
-    config.retention_ms > 0,
+    config.retention_ms >= min_retention_ms,
     config.max_paid > 0,
     config.term_start < config.term_end,
   }
@@ -147,6 +153,7 @@ pub fn validate_withdraw(
   )
   and {
     config_valid(config),
+    no_hidden_outflows(self),
     within_term,
     fresh != [],
     next.paid == expected,
