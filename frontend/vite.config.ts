@@ -10,6 +10,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const network = env.BLOCKFROST_NETWORK || "preprod";
+  const base = new URL((env.INDEXER_URL || `https://cardano-${network}.blockfrost.io/api/v0`).replace(/\/+$/, ""));
+  const key = env.INDEXER_KEY || env.BLOCKFROST_PROJECT_ID || "";
   return {
     plugins: [react(), tailwindcss(), nodePolyfills({ globals: { Buffer: true, process: true, global: true } })],
     resolve: {
@@ -21,10 +23,10 @@ export default defineConfig(({ mode }) => {
       // Same contract as api/bf.ts in production: the project key stays server side.
       proxy: {
         "/api/bf": {
-          target: `https://cardano-${network}.blockfrost.io`,
+          target: base.origin,
           changeOrigin: true,
-          rewrite: (p) => p.replace(/^\/api\/bf/, "/api/v0"),
-          headers: { project_id: env.BLOCKFROST_PROJECT_ID ?? "" },
+          rewrite: (p) => p.replace(/^\/api\/bf/, base.pathname === "/" ? "" : base.pathname),
+          headers: { [env.INDEXER_KEY_HEADER || "project_id"]: key },
         },
       },
     },

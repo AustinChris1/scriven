@@ -2,6 +2,14 @@ import type { BuiltTx } from "@meshsdk/core";
 import { useCallback, useState } from "react";
 
 import { errorMessage, provider } from "./chain";
+import { type Cip30Api, useWallet } from "./wallet";
+
+type Submitter = NonNullable<Parameters<BuiltTx["submit"]>[0]>["submitter"];
+
+/** Submit through the user's own wallet, so sending never depends on the indexer. */
+export function walletSubmitter(api: Cip30Api): Submitter {
+  return { submitTx: (tx: string) => api.submitTx(tx) } as Submitter;
+}
 
 /** Poll the indexer until the transaction is in a block. */
 export async function waitForTx(hash: string, timeoutMs = 300_000): Promise<void> {
@@ -27,8 +35,9 @@ export type TxRun = {
   reset(): void;
 };
 
-/** Build, sign with the connected wallet, submit through the proxy and wait for a block. */
+/** Build, sign and submit with the connected wallet, then wait for a block. */
 export function useTx(): TxRun {
+  const { wallet } = useWallet();
   const [step, setStep] = useState<TxStep>("idle");
   const [error, setError] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
@@ -41,7 +50,7 @@ export function useTx(): TxRun {
       setStep("signing");
       await built.sign();
       setStep("submitting");
-      await built.submit();
+      await built.submit(wallet ? { submitter: walletSubmitter(wallet.api) } : undefined);
       setTxHash(built.txHash);
       setStep("confirming");
       await waitForTx(built.txHash);
@@ -53,6 +62,6 @@ export function useTx(): TxRun {
       setStep("error");
       return null;
     }
-  }, []);
+  }, [wallet]);
   return { step, error, txHash, run, reset: () => (setStep("idle"), setError(null), setTxHash(null)) };
 }
