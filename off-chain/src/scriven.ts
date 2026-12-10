@@ -54,7 +54,7 @@ import {
   walletSpendParts,
 } from "@contracts-library/meshjs";
 
-import { bundledBlueprint } from "./blueprint.generated.js";
+import { bundledBlueprint, legacyBlueprints } from "./blueprint.generated.js";
 import { findValidator } from "./contract.js";
 
 // ------------------------------------------------------------------ types
@@ -102,7 +102,8 @@ export type ScrivenTerms = {
 
 /** Public data that re-derives every script of a vault, so funders can verify it. */
 export type ScrivenDeployment = {
-  version: 1;
+  /** 2 since the hardened vote_gate and admin; 1 records keep their original scripts. */
+  version: 1 | 2;
   networkId: 0 | 1;
   /** One-shot seed of the wallet NFT (and the admin). */
   walletSeed: OutRef;
@@ -163,10 +164,29 @@ export const WALLET_TOKEN_NAME = stringToHex("scriven");
 
 // ------------------------------------------------------- compiled scripts
 
-function compiled(suffix: string): string {
+/** On-chain floors and ceilings since record version 2; Verify applies them to every vault. */
+export const MIN_RETENTION_MS = 6_048_000_000;
+export const MIN_PAYOUT_CEILING = 2_000_000;
+export const CLOSE_FEE_CEILING = 3_000_000;
+
+/** Terms a funder can rely on: long memory of paid actions, real refunds, a small close fee. */
+export function termsProblems(t: Pick<ScrivenTerms, "retentionMs" | "minPayout" | "maxCloseFee">): string[] {
+  return [
+    t.retentionMs < MIN_RETENTION_MS && "remembers paid actions for less than 70 days",
+    t.minPayout > MIN_PAYOUT_CEILING && "minimum refund above 2 ADA",
+    t.maxCloseFee > CLOSE_FEE_CEILING && "close fee cap above 3 ADA",
+  ].filter((x): x is string => !!x);
+}
+
+/** Record version written by new launches. */
+export const DEPLOYMENT_VERSION = 2;
+
+function compiled(suffix: string, version: number = DEPLOYMENT_VERSION): string {
   if (bundledBlueprint === null) {
     throw new Error("No blueprint bundled: run the on-chain build first.");
   }
+  const legacy = version === DEPLOYMENT_VERSION ? undefined : legacyBlueprints[version];
+  if (legacy && legacy.validators.some((v) => v.title.endsWith(`.${suffix}`))) return findValidator(legacy, suffix);
   return findValidator(bundledBlueprint, suffix);
 }
 
@@ -236,7 +256,7 @@ export function deriveScripts(d: ScrivenDeployment): ScrivenScripts {
   });
   const settingsPolicy = hashOf(settings);
 
-  const admin = apply(compiled("scriven_admin.withdraw"), [
+  const admin = apply(compiled("scriven_admin.withdraw", d.version), [
     outRefToData(d.walletSeed),
     d.walletTokenName,
     adminConfigToData(t),
@@ -254,12 +274,12 @@ export function deriveScripts(d: ScrivenDeployment): ScrivenScripts {
   const walletCredential: Credential = { kind: "script", hash: walletHash };
   const pinned = { wallet: walletCredential, walletTokenName: d.walletTokenName };
 
-  const voteGate = apply(compiled("vote_gate.withdraw"), [
+  const voteGate = apply(compiled("vote_gate.withdraw", d.version), [
     credentialToData(walletCredential),
     d.walletTokenName,
     voteGateConfigToData(t),
   ]);
-  const funderLedger = apply(compiled("funder_ledger.withdraw"), [
+  const funderLedger = apply(compiled("funder_ledger.withdraw", d.version), [
     credentialToData(walletCredential),
     d.walletTokenName,
     funderLedgerConfigToData(t),
@@ -271,7 +291,7 @@ export function deriveScripts(d: ScrivenDeployment): ScrivenScripts {
   });
   const feeCap = feeCapScript({ ...pinned, maxFee: t.maxPayoutFee });
   const protocolFee = t.protocolFee
-    ? apply(compiled("protocol_fee.withdraw"), [
+    ? apply(compiled("protocol_fee.withdraw", d.version), [
         credentialToData(walletCredential),
         d.walletTokenName,
         mConStr0([t.protocolFee.bps, addressToData(t.protocolFee.treasury)]),
@@ -621,6 +641,13 @@ export async function verifyVault(
   } catch {
     checks.push({ label: "Settings UTxO exists", ok: false });
   }
+  const unsafe = termsProblems(d.terms);
+  checks.push({
+    label: unsafe.length
+      ? `Terms are unsafe: ${unsafe.join(", ")}`
+      : "Terms within Scriven's limits: 70-day memory of paid actions, refunds from 2 ADA, close fee at most 3 ADA",
+    ok: unsafe.length === 0,
+  });
   return { ok: checks.every((c) => c.ok), checks };
 }
 
@@ -752,6 +779,8 @@ export async function buildLaunchStep1(
   wallet: TxWallet,
   terms: Omit<ScrivenTerms, "drepPaymentKeyHash">,
 ): Promise<{ built: BuiltTx; deployment: ScrivenDeployment }> {
+  const unsafe = termsProblems(terms);
+  if (unsafe.length) throw new Error(`Unsafe terms: ${unsafe.join(", ")}.`);
   const builder = new TxBuilder({ network: ctx.network, provider: ctx.provider });
   const { utxos, changeAddress } = await builder.readPayer(wallet);
   if (utxos.length < 2) {
@@ -764,7 +793,7 @@ export async function buildLaunchStep1(
   const walletSeed = sorted[1]!;
   const networkId = networkConfig(ctx.network).networkId === 1 ? 1 : 0;
   const deployment: ScrivenDeployment = {
-    version: 1,
+    version: DEPLOYMENT_VERSION,
     networkId,
     walletSeed: { txHash: walletSeed.txHash, outputIndex: walletSeed.outputIndex },
     walletTokenName: WALLET_TOKEN_NAME,
@@ -1059,7 +1088,7 @@ function deploymentFromMetadata(m: unknown): ScrivenDeployment | null {
   if (!Array.isArray(chunks) || !chunks.every((c) => typeof c === "string")) return null;
   try {
     const d = JSON.parse(chunks.join("")) as ScrivenDeployment;
-    if (d.version !== 1 || !d.walletSeed || !d.settingsSeed || !d.terms) return null;
+    if ((d.version !== 1 && d.version !== 2) || !d.walletSeed || !d.settingsSeed || !d.terms) return null;
     deriveScripts(d);
     return d;
   } catch {

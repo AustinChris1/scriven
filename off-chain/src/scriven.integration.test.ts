@@ -26,6 +26,7 @@ import {
   type GovActionId,
   type ScrivenContext,
   verifyVault,
+  MIN_RETENTION_MS,
 } from "./scriven.js";
 
 // Full vault life on a Yaci devnet with real Conway votes; skips without INDEXER_URL unless CARDANO_INIT_REQUIRE_DEVNET=1.
@@ -83,12 +84,24 @@ async function freshWallet(provider: YaciProvider, topups: string[]) {
   });
   await wallet.init();
   const address = await wallet.getChangeAddress();
-  for (const ada of topups) await provider.addressTopup(address, ada);
+  for (const ada of topups) await topup(provider, address, ada);
   await poll(
     () => provider.fetchAddressUTxOs(address),
     (u) => u.length >= topups.length,
   );
   return { wallet, address, words };
+}
+
+/** The devnet faucet refuses overlapping top-ups (other suites share it), so retry with a pause. */
+async function topup(provider: YaciProvider, address: string, ada: string) {
+  for (let n = 1; ; n++) {
+    try {
+      return await provider.addressTopup(address, ada);
+    } catch (e) {
+      if (n >= 8) throw e;
+      await new Promise((r) => setTimeout(r, 2_500 * n));
+    }
+  }
 }
 
 const lovelaceAt = async (provider: YaciProvider, address: string) =>
@@ -164,7 +177,7 @@ const lovelaceAt = async (provider: YaciProvider, address: string) =>
       drep: { kind: "key", hash: drepKey },
       payAbstain: false,
       perVote: 10 * ADA,
-      retentionMs: 2 * 7 * 600_000,
+      retentionMs: MIN_RETENTION_MS,
       maxPaid: 20,
       termStart,
       termEnd,

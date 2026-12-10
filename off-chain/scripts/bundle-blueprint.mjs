@@ -32,5 +32,13 @@ if (existsSync(blueprintPath)) {
   console.log("No blueprint found; emitted a null placeholder.");
 }
 
+// Frozen validators of earlier record versions, so vaults launched before a validator change keep their scripts.
+const legacy = {};
+for (const v of [1]) {
+  const p = resolve(here, "..", "..", "blueprint", `legacy-v${v}.json`);
+  if (existsSync(p)) legacy[v] = JSON.parse(readFileSync(p, "utf-8"));
+}
+body += `\nexport const legacyBlueprints: Record<number, Blueprint> = ${JSON.stringify(legacy)};\n`;
+
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(outPath, header + body);

@@ -8,6 +8,9 @@ import {
   periodEnd,
   protocolFeeOwed,
   claimable,
+  DEPLOYMENT_VERSION,
+  deriveScripts,
+  termsProblems,
   vaultReserve,
   prune,
   refundShares,
@@ -184,5 +187,25 @@ describe("claim limits", () => {
     expect(claimable(t, 2, 50_000_000, 27_000_000, 5_600_000)).toBe(10_000_000);
     expect(claimable(t, 9, 15_000_000, 27_000_000, 5_600_000)).toBe(15_000_000);
     expect(claimable(t, 1, 50_000_000, 5_000_000, 5_600_000)).toBe(0);
+  });
+});
+
+describe("record versions", () => {
+  // Vault 1 on preprod (launch ab37c0fb…), published before the hardened validators.
+  const v1 = {"version": 1, "networkId": 0, "walletSeed": {"txHash": "724f5ff41ec5df6976c57f12cc94aefc23cf97ebe88619d90bf27838aa3c1ed6", "outputIndex": 0}, "walletTokenName": "7363726976656e", "settingsSeed": {"txHash": "724f5ff41ec5df6976c57f12cc94aefc23cf97ebe88619d90bf27838aa3c1ed6", "outputIndex": 1}, "terms": {"drep": {"kind": "key", "hash": "12dcc3abb947852608a14418602109503a4e64dd2f0bc5e8f018b843"}, "payAbstain": false, "perVote": 5000000, "retentionMs": 6048000000, "maxPaid": 60, "termStart": 1796919780000, "termEnd": 1797622200000, "minDeposit": 10000000, "maxFunders": 40, "maxCloseFee": 3000000, "minPayout": 2000000, "periodMs": 2592000000, "periodMaxSpend": 50000000, "maxPayoutFee": 3000000, "drepPaymentKeyHash": "4918ef41c2d4771967b74d4d7d17106c3c707d71acbfa0ffd2b6fcc6"}} as never;
+  it("derives a version-1 vault's original preprod scripts", () => {
+    const s = deriveScripts(v1);
+    expect(s.voteGateHash).toBe("dfb5aa256b841d6a7d41235cbd090c40979d2c1750017e10a566114e");
+    expect(s.adminHash).toBe("23c4974a69a3ce26ec4ec0abc58a0c299943b4bed6b4ae4eeeec0064");
+    expect(s.walletHash).toBe("f65b4f99815e1e5421a857a319eb868a2fe863c0b6a1a5193bd1eff1");
+  });
+  it("derives different, hardened scripts for the same terms as version 2", () => {
+    const s = deriveScripts({ ...(v1 as object), version: DEPLOYMENT_VERSION } as never);
+    expect(s.voteGateHash).not.toBe("dfb5aa256b841d6a7d41235cbd090c40979d2c1750017e10a566114e");
+    expect(DEPLOYMENT_VERSION).toBe(2);
+  });
+  it("flags unsafe terms", () => {
+    expect(termsProblems({ retentionMs: 6_048_000_000, minPayout: 2_000_000, maxCloseFee: 3_000_000 })).toEqual([]);
+    expect(termsProblems({ retentionMs: 1, minPayout: 9_000_000, maxCloseFee: 9_000_000 })).toHaveLength(3);
   });
 });
