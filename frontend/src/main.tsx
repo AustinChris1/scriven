@@ -11,12 +11,13 @@ import { Landing } from "./routes/Landing";
 
 const Vaults = lazy(() => import("./routes/Vaults").then((m) => ({ default: m.Vaults })));
 const Vault = lazy(() => import("./routes/Vault").then((m) => ({ default: m.Vault })));
+const Docs = lazy(() => import("./routes/Docs").then((m) => ({ default: m.Docs })));
 const Launch = lazy(() => import("./routes/Launch").then((m) => ({ default: m.Launch })));
 
 function Shell() {
   const { pathname } = useLocation();
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (!window.location.hash) window.scrollTo(0, 0);
   }, [pathname]);
   return (
     <>
@@ -41,6 +42,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="vaults" element={<Vaults />} />
             <Route path="vault/:id" element={<Vault />} />
             <Route path="launch" element={<Launch />} />
+            <Route path="docs" element={<Docs />} />
             <Route path="*" element={<Vaults />} />
           </Route>
         </Routes>

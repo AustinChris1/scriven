@@ -246,7 +246,7 @@ export function Launch() {
         <Stagger className="mt-4 flex flex-wrap gap-2">
           <Item><Chip icon={Lock}>Rules frozen at launch</Chip></Item>
           <Item><Chip icon={PenLine}>3 to 6 signatures</Chip></Item>
-          <Item><Chip icon={Coins}>~{ada(30 * ADA, 0)} ADA deposits</Chip></Item>
+          <Item><span title="About 105 ADA stores the vault's scripts on chain for good; about 10 ADA returns at close"><Chip icon={Coins}>~120 ADA to launch</Chip></span></Item>
           {PROTOCOL_FEE && <Item><Chip icon={Percent} tone="accent">{PROTOCOL_FEE.bps / 100}% protocol fee</Chip></Item>}
         </Stagger>
 

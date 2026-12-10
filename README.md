@@ -115,7 +115,7 @@ The app reads chain data through a small server proxy ([`frontend/api/bf.ts`](fr
 - **Always closable.** The admin's stake credential can never be deregistered, and Close does not read Settings.
 - **Single vault UTxO.** One claim per block, which is plenty for one DRep.
 - **Protocol fee.** Compiled in at launch like every other rule, capped at 10% by the validator, and charged only on payouts, never on deposits or refunds. It counts every output at the treasury address, so the treasury must never be the payee.
-- **Reference scripts.** The vault's scripts are published once as reference scripts at an unspendable address so every later transaction stays small; that min-UTxO ADA is spent for good.
+- **Reference scripts.** The vault's scripts are published once as reference scripts at an unspendable address so every later transaction stays small; that min-UTxO ADA (about 101 ADA for a vault with the protocol fee, measured on preprod) is spent for good. A full launch costs about 118 ADA plus the opening deposit; the delegated scripts' stake deposits return to whoever closes.
 - **Pre-release.** The ContractsLibrary smart wallet is v0.x and unaudited, and so is Scriven.
 
 ## Layout

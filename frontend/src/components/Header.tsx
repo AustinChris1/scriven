@@ -147,6 +147,9 @@ export function Header() {
           <NavLink to="/launch" className={navLink}>
             Launch a vault
           </NavLink>
+          <NavLink to="/docs" className={navLink}>
+            Docs
+          </NavLink>
         </nav>
         <span className="ml-auto hidden rounded-full border border-line px-2 py-0.5 font-mono text-[0.68rem] uppercase tracking-[0.1em] text-muted md:inline">
           {NETWORK}
@@ -160,6 +163,9 @@ export function Header() {
         </NavLink>
         <NavLink to="/launch" className={navLink}>
           Launch
+        </NavLink>
+        <NavLink to="/docs" className={navLink}>
+          Docs
         </NavLink>
       </nav>
     </header>
