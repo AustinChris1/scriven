@@ -24,6 +24,7 @@ import {
   type LucideIcon,
   Megaphone,
   Newspaper,
+  PanelLeftOpen,
   Percent,
   PiggyBank,
   Receipt,
@@ -41,10 +42,12 @@ import {
   Wallet,
   Wrench,
 } from "lucide-react";
+import { motion } from "framer-motion";
 import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Mark } from "../components/Mark";
+import { Sheet } from "../components/Sheet";
 import { Item, Reveal, Stagger } from "../components/visual";
 
 const REPO = "https://github.com/AustinChris1/scriven";
@@ -68,8 +71,10 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
 ];
 
 function Section({ id, title, icon: Icon, lead, children }: { id: string; title: string; icon: LucideIcon; lead?: string; children?: ReactNode }) {
+  const i = SECTIONS.findIndex((x) => x.id === id);
+  const next = SECTIONS[i + 1];
   return (
-    <section id={id} className="scroll-mt-24 border-t border-line py-12 first:border-t-0 first:pt-0">
+    <section id={id} data-doc className="scroll-mt-32 border-t border-line py-12 first:border-t-0 first:pt-0 lg:scroll-mt-24">
       <Reveal>
         <h2 className="flex items-center gap-3 font-display text-[clamp(1.5rem,2.6vw,2rem)] font-semibold tracking-[-0.025em]">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-accent/12">
@@ -80,7 +85,115 @@ function Section({ id, title, icon: Icon, lead, children }: { id: string; title:
         {lead && <p className="mt-3 max-w-[62ch] text-[1.02rem] leading-relaxed text-muted">{lead}</p>}
       </Reveal>
       <div className="mt-6">{children}</div>
+      {next && (
+        <a
+          href={`#${next.id}`}
+          onClick={(e) => (e.preventDefault(), goTo(next.id))}
+          className="press group mt-8 flex items-center justify-end gap-2 text-sm text-muted hover:text-fg"
+        >
+          <span>Next</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 font-display text-fg transition-colors duration-150 group-hover:border-accent">
+            <next.icon className="h-3.5 w-3.5 text-accent" aria-hidden />
+            {next.label}
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+          </span>
+        </a>
+      )}
     </section>
+  );
+}
+
+const GROUPS: { title: string; ids: string[] }[] = [
+  { title: "Basics", ids: ["overview", "how", "roles"] },
+  { title: "Guides", ids: ["start", "launch", "fund", "claim", "close", "verify"] },
+  { title: "Learn more", ids: ["use-cases", "costs", "safety", "faq", "glossary", "developers"] },
+];
+
+/** Scroll to a section, smoothly unless the reader prefers less motion. */
+function goTo(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  history.replaceState(null, "", `#${id}`);
+}
+
+/** The section under the reading line, and how far through the page the reader is. */
+function useReading() {
+  const [state, setState] = useState({ active: SECTIONS[0]!.id, progress: 0 });
+  useEffect(() => {
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const line = window.innerWidth >= 1024 ? 120 : 150;
+      let active = SECTIONS[0]!.id;
+      for (const s of SECTIONS) {
+        const el = document.getElementById(s.id);
+        if (el && el.getBoundingClientRect().top <= line) active = s.id;
+      }
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      if (max > 0 && window.scrollY >= max - 2) active = SECTIONS[SECTIONS.length - 1]!.id;
+      setState((p) => (p.active === active && Math.abs(p.progress - progress) < 0.002 ? p : { active, progress }));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    read();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+  return state;
+}
+
+function DocsMenu({ active, onPick, layout }: { active: string; onPick(id: string): void; layout: string }) {
+  return (
+    <div className="grid gap-5">
+      {GROUPS.map((g) => (
+        <div key={g.title}>
+          <p className="mb-1.5 px-3 font-display text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-muted">{g.title}</p>
+          <ul className="relative grid border-l border-line">
+            {g.ids.map((id) => {
+              const s = SECTIONS.find((x) => x.id === id)!;
+              const on = active === id;
+              return (
+                <li key={id} className="relative">
+                  {on && (
+                    <motion.span
+                      layoutId={layout}
+                      className="absolute -left-px top-1 bottom-1 w-[2px] rounded-full bg-accent"
+                      transition={{ type: "spring", duration: 0.35, bounce: 0.15 }}
+                    />
+                  )}
+                  <a
+                    href={`#${id}`}
+                    aria-current={on ? "location" : undefined}
+                    onClick={(e) => (e.preventDefault(), onPick(id))}
+                    className={`flex items-center gap-2.5 rounded-r-[8px] py-2 pl-3 pr-2 text-[0.92rem] transition-colors duration-150 ${on ? "bg-accent/10 font-medium text-fg" : "text-muted hover:bg-fg/4 hover:text-fg"}`}
+                  >
+                    <s.icon className={`h-4 w-4 shrink-0 ${on ? "text-accent" : ""}`} aria-hidden />
+                    {s.label}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Progress({ value }: { value: number }) {
+  return (
+    <div className="h-1 overflow-hidden rounded-full bg-line">
+      <div className="h-full origin-left rounded-full bg-accent" style={{ transform: `scaleX(${value})` }} />
+    </div>
   );
 }
 
@@ -267,20 +380,17 @@ const GLOSSARY: [string, string][] = [
 ];
 
 export function Docs() {
-  const [active, setActive] = useState("overview");
+  const { active, progress } = useReading();
+  const [menu, setMenu] = useState(false);
+  const index = SECTIONS.findIndex((s) => s.id === active);
+  const current = SECTIONS[index]!;
+  const pick = (id: string) => {
+    setMenu(false);
+    setTimeout(() => goTo(id), 60);
+  };
   useEffect(() => {
-    const io = new IntersectionObserver(
-      (entries) => {
-        const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (seen) setActive(seen.target.id);
-      },
-      { rootMargin: "-20% 0px -70% 0px" },
-    );
-    SECTIONS.forEach((s) => {
-      const el = document.getElementById(s.id);
-      if (el) io.observe(el);
-    });
-    return () => io.disconnect();
+    const h = window.location.hash.slice(1);
+    if (h) setTimeout(() => document.getElementById(h)?.scrollIntoView({ block: "start" }), 120);
   }, []);
 
   return (
@@ -299,28 +409,64 @@ export function Docs() {
             { href: "#use-cases", t: "Use cases", icon: Lightbulb },
             { href: "#faq", t: "FAQ", icon: HelpCircle },
           ].map((l) => (
-            <a key={l.t} href={l.href} className="press inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 py-1.5 text-sm hover:bg-fg/5">
+            <a key={l.t} href={l.href} onClick={(e) => (e.preventDefault(), goTo(l.href.slice(1)))} className="press inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 py-1.5 text-sm hover:bg-fg/5">
               <l.icon className="h-3.5 w-3.5 text-accent" aria-hidden /> {l.t}
             </a>
           ))}
         </div>
       </header>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav aria-label="Docs sections" className="-mx-5 min-w-0 border-b border-line px-5 pb-2 lg:sticky lg:top-24 lg:mx-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0">
-          <ul className="-mx-1 flex gap-1 overflow-x-auto pb-2 lg:mx-0 lg:grid lg:overflow-visible lg:pb-0">
-            {SECTIONS.map((s) => (
-              <li key={s.id} className="shrink-0">
-                <a
-                  href={`#${s.id}`}
-                  className={`flex items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-sm transition-colors duration-150 ${active === s.id ? "bg-accent/12 text-fg" : "text-muted hover:text-fg"}`}
-                >
-                  <s.icon className={`h-3.5 w-3.5 ${active === s.id ? "text-accent" : ""}`} aria-hidden />
-                  {s.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:gap-12">
+        <div className="sticky top-16 z-30 -mx-5 border-b border-line bg-bg/95 px-5 py-2 backdrop-blur lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMenu(true)}
+            aria-expanded={menu}
+            className="press flex w-full items-center gap-3 rounded-[10px] border border-line-strong px-3 py-2 text-left"
+          >
+            <PanelLeftOpen className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+            <current.icon className="h-4 w-4 shrink-0 text-accent" aria-hidden />
+            <span className="min-w-0 flex-1 truncate font-display font-medium">{current.label}</span>
+            <span className="shrink-0 text-xs text-muted tnum">
+              {index + 1} / {SECTIONS.length}
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+          </button>
+          <div className="mt-2">
+            <Progress value={progress} />
+          </div>
+        </div>
+        <Sheet
+          open={menu}
+          onClose={() => setMenu(false)}
+          side="left"
+          title={
+            <span className="flex items-center gap-2 font-display font-semibold">
+              <BookOpen className="h-4 w-4 text-accent" aria-hidden /> Scriven docs
+            </span>
+          }
+        >
+          <div className="grid gap-4 p-4">
+            <div className="grid gap-1.5">
+              <p className="flex justify-between text-xs text-muted">
+                <span>Section {index + 1} of {SECTIONS.length}</span>
+                <span className="tnum">{Math.round(progress * 100)}% read</span>
+              </p>
+              <Progress value={progress} />
+            </div>
+            <DocsMenu active={active} onPick={pick} layout="docs-active-sheet" />
+          </div>
+        </Sheet>
+
+        <nav aria-label="Docs sections" className="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto lg:pb-6">
+          <div className="mb-5 grid gap-1.5 pr-2">
+            <p className="flex justify-between text-xs text-muted">
+              <span>Section {index + 1} of {SECTIONS.length}</span>
+              <span className="tnum">{Math.round(progress * 100)}%</span>
+            </p>
+            <Progress value={progress} />
+          </div>
+          <DocsMenu active={active} onPick={goTo} layout="docs-active-side" />
         </nav>
 
         <article className="min-w-0 max-w-3xl">
