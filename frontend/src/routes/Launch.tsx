@@ -23,6 +23,8 @@ import { drepRegistered } from "../lib/vaults";
 import { type Connected, useWallet } from "../lib/wallet";
 
 const STORE = "scriven.launch";
+const TREASURY = import.meta.env.VITE_PROTOCOL_TREASURY as string | undefined;
+const PROTOCOL_FEE = TREASURY ? { bps: Number(import.meta.env.VITE_PROTOCOL_FEE_BPS || 200), treasury: TREASURY } : undefined;
 type Saved = { owner: string; deployment: ScrivenDeployment; initial: number };
 
 const toLocal = (ms: number) => {
@@ -129,6 +131,7 @@ export function Launch() {
           periodMs: 30 * 86_400_000,
           periodMaxSpend: Math.round(Number(periodCap) * ADA),
           maxPayoutFee: 3 * ADA,
+          ...(PROTOCOL_FEE && { protocolFee: PROTOCOL_FEE }),
         }
       : null;
   const problems = [
@@ -219,6 +222,7 @@ export function Launch() {
         <p className="mt-2 max-w-[58ch] text-muted">
           For DReps. Your terms are compiled into the vault's scripts and cannot change after launch. Launching takes three
           to six signatures and about {ada(30 * ADA, 0)} ADA in refundable script deposits and fees.
+          {PROTOCOL_FEE && ` Each claim sends ${PROTOCOL_FEE.bps / 100}% of the payout to the Scriven treasury, enforced on chain.`}
         </p>
 
         <div className="mt-8 grid gap-6">

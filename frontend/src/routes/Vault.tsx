@@ -9,6 +9,7 @@ import {
   buildDeposit,
   drepId,
   buildVoteAndClaim,
+  protocolFeeOwed,
   CLOSE_FEE,
   deriveScripts,
   nextPeriodState,
@@ -209,6 +210,12 @@ function VotePanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: V
             <span className="tnum text-fg">{fresh.length}</span> newly paid action{fresh.length === 1 ? "" : "s"},{" "}
             <span className="tnum text-fg">{ada(payout)}</span> ADA in the same transaction
           </p>
+          {t.protocolFee && payout > 0 && (
+            <p className="text-xs">
+              You receive {ada(payout - protocolFeeOwed(t, payout))} ADA; {t.protocolFee.bps / 100}% ({ada(protocolFeeOwed(t, payout))} ADA) goes to
+              the Scriven treasury, enforced by the vault's protocol_fee script.
+            </p>
+          )}
           <p className="text-xs">Room left this period: {ada(room)} ADA{t.payAbstain ? "" : ". Abstain votes are recorded but not paid."}</p>
         </div>
         <Button
@@ -288,6 +295,7 @@ function VerifyPanel({ d, id }: { d: ScrivenDeployment; id: string }) {
     { k: "funder_ledger", v: s.funderLedgerHash },
     { k: "Period limit (library)", v: s.periodLimitHash },
     { k: "Fee cap (library)", v: s.feeCapHash },
+    ...(s.protocolFeeHash ? [{ k: `protocol_fee (${d.terms.protocolFee!.bps / 100}%)`, v: s.protocolFeeHash }] : []),
     { k: "Settings policy (library)", v: s.settingsPolicy },
   ];
   const download = () => {
@@ -422,7 +430,7 @@ export function Vault() {
         serial={short(id, 10, 6)}
         payee={drepId(d.terms.drep.hash, d.terms.drep.kind === "script")}
         amount={ada(d.terms.perVote)}
-        amountNote={`ADA per vote, once per action${d.terms.payAbstain ? ", Abstain included" : ""}`}
+        amountNote={`ADA per vote, once per action${d.terms.payAbstain ? ", Abstain included" : ""}${d.terms.protocolFee ? `, ${d.terms.protocolFee.bps / 100}% protocol fee` : ""}`}
         abstainPays={d.terms.payAbstain}
         state={state}
         stamp={phase === "closed" ? "Closed" : phase === "ended" ? "Term over" : "Cleared"}
