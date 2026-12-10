@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/api/bf/:path*", "destination": "/api/bf?path=:path*" },
+    { "source": "/((?!api/|assets/|icon.svg).*)", "destination": "/index.html" }
+  ]
+}

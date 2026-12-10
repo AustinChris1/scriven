@@ -1,0 +1,43 @@
+{
+  "name": "scriven-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@9.10.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "blueprint": "node ../off-chain/scripts/bundle-blueprint.mjs",
+    "predev": "pnpm blueprint",
+    "dev": "vite",
+    "prebuild": "pnpm blueprint",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@contracts-library/meshjs": "0.2.0",
+    "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource-variable/jetbrains-mono": "^5.2.0",
+    "@fontsource-variable/space-grotesk": "^5.2.0",
+    "@meshsdk/core": "2.0.1",
+    "framer-motion": "^15.0.2",
+    "gsap": "^3.15.1",
+    "lucide-react": "^1.89.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9.0",
+    "vite": "^8.4.2",
+    "vite-plugin-node-polyfills": "^0.28.0"
+  }
+}

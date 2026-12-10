@@ -1,0 +1,44 @@
+// Blockfrost proxy: the browser never sees the project key, and only the reads and the submit the app uses pass.
+const NETWORK = process.env.BLOCKFROST_NETWORK ?? "preprod";
+const KEY = process.env.BLOCKFROST_PROJECT_ID ?? "";
+
+const READS =
+  /^(blocks\/latest|epochs\/latest\/parameters|genesis|addresses\/[^/]+(\/utxos|\/transactions)?|txs\/[0-9a-f]{64}(\/utxos|\/metadata)?|metadata\/txs\/labels\/\d+|governance\/(proposals|dreps)(\/[^?]*)?|accounts\/[^/]+|scripts\/[0-9a-f]{56}(\/cbor)?|assets\/[0-9a-f]+(\/addresses)?)$/;
+const WRITES = /^(tx\/submit|utils\/txs\/evaluate(\/utxos)?)$/;
+
+const json = (status: number, error: string) =>
+  new Response(JSON.stringify({ status_code: status, error }), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+
+async function handle(request: Request): Promise<Response> {
+  if (!KEY) return json(500, "BLOCKFROST_PROJECT_ID is not set on the server");
+  const url = new URL(request.url);
+  const path = (url.searchParams.get("path") ?? "").replace(/^\/+/, "");
+  url.searchParams.delete("path");
+  const allowed = request.method === "POST" ? WRITES.test(path) : READS.test(path);
+  if (!allowed) return json(403, `Path not allowed: ${path}`);
+
+  const upstream = await fetch(
+    `https://cardano-${NETWORK}.blockfrost.io/api/v0/${path}${url.search}`,
+    {
+      method: request.method,
+      headers: {
+        project_id: KEY,
+        "content-type": request.headers.get("content-type") ?? "application/json",
+      },
+      body: request.method === "POST" ? await request.arrayBuffer() : undefined,
+    },
+  );
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: {
+      "content-type": upstream.headers.get("content-type") ?? "application/json",
+      "cache-control": "no-store",
+    },
+  });
+}
+
+export const GET = handle;
+export const POST = handle;

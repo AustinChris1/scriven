@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .g { fill: #F4F1EA } .s { stroke: #0F1B2D } .d { fill: #1A7F64 }
+    @media (prefers-color-scheme: dark) { .g { fill: #0F1B2D } .s { stroke: #F4F1EA } .d { fill: #5FD1AE } }
+  </style>
+  <rect class="g" width="64" height="64" rx="14"/>
+  <path class="s" d="M45 17 C42 9 21 9 21 20 C21 31 44 30 44 43 C44 55 23 56 19 46" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle class="d" cx="47" cy="51" r="5"/>
+</svg>

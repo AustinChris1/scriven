@@ -1,0 +1,108 @@
+@import "tailwindcss";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root {
+  --bg: #f4f1ea;
+  --bg2: #eae5d9;
+  --fg: #0f1b2d;
+  --muted: #4b5870;
+  --line: rgb(15 27 45 / 0.16);
+  --line-strong: rgb(15 27 45 / 0.38);
+  --accent: #1a7f64;
+  --accent-fg: #f4f1ea;
+  --cheque: #fbf9f3;
+  --guilloche: rgb(26 127 100 / 0.16);
+  --void: #b3412e;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0b1422;
+  --bg2: #0f1b2d;
+  --fg: #f4f1ea;
+  --muted: #a9b4c4;
+  --line: rgb(244 241 234 / 0.14);
+  --line-strong: rgb(244 241 234 / 0.34);
+  --accent: #5fd1ae;
+  --accent-fg: #0f1b2d;
+  --cheque: #13223a;
+  --guilloche: rgb(95 209 174 / 0.14);
+  --void: #ef7a62;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg2: var(--bg2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-cheque: var(--cheque);
+  --color-void: var(--void);
+}
+
+html {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+body {
+  min-height: 100dvh;
+  caret-color: var(--accent);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+a {
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1px;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+.press {
+  transition: transform 160ms var(--ease-out-strong);
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

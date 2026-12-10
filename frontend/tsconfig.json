@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "noUncheckedIndexedAccess": true,
+    "types": ["vite/client", "node"],
+    "baseUrl": ".",
+    "paths": {
+      "@scriven": ["../off-chain/src/scriven.ts"],
+      "@meshsdk/core": ["./node_modules/@meshsdk/core"],
+      "@contracts-library/meshjs": ["./node_modules/@contracts-library/meshjs"]
+    }
+  },
+  "include": ["src", "api", "vite.config.ts"]
+}
