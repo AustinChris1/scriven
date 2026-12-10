@@ -22,14 +22,22 @@ async function handle(request: Request): Promise<Response> {
   const allowed = request.method === "POST" ? WRITES.test(path) : READS.test(path);
   if (!allowed) return json(403, `Path not allowed: ${path}`);
 
-  const upstream = await fetch(`${BASE}/${path}${url.search}`, {
-    method: request.method,
-    headers: {
-      [KEY_HEADER]: KEY,
-      "content-type": request.headers.get("content-type") ?? "application/json",
-    },
-    body: request.method === "POST" ? await request.arrayBuffer() : undefined,
-  });
+  const body = request.method === "POST" ? await request.arrayBuffer() : undefined;
+  const call = () =>
+    fetch(`${BASE}/${path}${url.search}`, {
+      method: request.method,
+      headers: {
+        [KEY_HEADER]: KEY,
+        "content-type": request.headers.get("content-type") ?? "application/json",
+      },
+      body,
+    });
+  let upstream = await call();
+  // Free indexer tiers rate-limit bursts; reads are safe to repeat.
+  for (let n = 1; n <= 3 && request.method === "GET" && [429, 502, 503].includes(upstream.status); n++) {
+    await new Promise((r) => setTimeout(r, 400 * n + Math.random() * 300));
+    upstream = await call();
+  }
   return new Response(upstream.body, {
     status: upstream.status,
     headers: {

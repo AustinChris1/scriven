@@ -32,6 +32,8 @@ export function errorMessage(e: unknown): string {
   if (err.data?.message || err.data?.error) return String(err.data.message ?? err.data.error);
   const m = typeof e === "string" ? e : (err.message ?? "");
   if (/Missing project token|BLOCKFROST_PROJECT_ID/.test(m)) return "Blockfrost is not configured for this deployment yet.";
+  if (/"status(_code)?"\s*:\s*429|\b429\b.*Too Many/i.test(m)) return "The chain indexer is busy. Try again in a moment.";
+  if (/"status(_code)?"\s*:\s*50[234]/.test(m)) return "The chain indexer did not answer. Try again.";
   if (m.trimStart().startsWith("{")) {
     try {
       const j = JSON.parse(m) as { message?: string; error?: string; data?: { message?: string; error?: string } };

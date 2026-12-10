@@ -26,7 +26,7 @@ export const PHASE_LABEL: Record<Phase, string> = {
   closed: "Closed and refunded",
 };
 
-export type VaultRow = ListedVault & { vault: VaultState | null };
+export type VaultRow = ListedVault & { vault: VaultState | null; unreadable?: boolean };
 
 export async function loadVaults(): Promise<VaultRow[]> {
   let listed: ListedVault[] = [];
@@ -38,14 +38,32 @@ export async function loadVaults(): Promise<VaultRow[]> {
     if ((e as { status?: number })?.status === 404 || /\b404\b|Not Found/.test(text)) return [];
     throw e;
   }
-  return mapLimit(listed, 3, async (l) => ({ ...l, vault: await fetchVault(provider, l.deployment).catch(() => null) }));
+  return mapLimit(listed, 3, async (l) => {
+    try {
+      return { ...l, vault: await retry(() => fetchVault(provider, l.deployment)) };
+    } catch {
+      // A failed read is not a closed vault.
+      return { ...l, vault: null, unreadable: true };
+    }
+  });
 }
 
 export async function loadVault(id: string) {
   const deployment = await fetchDeployment(provider, id);
   if (!deployment) throw new Error("No Scriven deployment record in that transaction.");
-  const vault = await fetchVault(provider, deployment);
+  const vault = await retry(() => fetchVault(provider, deployment));
   return { deployment, vault };
+}
+
+async function retry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  for (let n = 1; ; n++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (n >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 700 * n));
+    }
+  }
 }
 
 /** Map with at most `limit` requests in flight, to stay under free-tier indexer rate limits. */
@@ -106,10 +124,12 @@ export async function activeProposals(limit = 16): Promise<Proposal[]> {
 
 export async function drepRegistered(drepId: string): Promise<boolean> {
   try {
-    const d = (await provider.get(`governance/dreps/${drepId}`)) as { retired?: boolean; expired?: boolean };
+    const d = (await retry(() => provider.get(`governance/dreps/${drepId}`))) as { retired?: boolean; expired?: boolean };
     return !d.retired;
-  } catch {
-    return false;
+  } catch (e) {
+    const text = `${(e as Error)?.message ?? ""} ${JSON.stringify(e) ?? ""}`;
+    if ((e as { status?: number })?.status === 404 || /\b404\b|Not Found/.test(text)) return false;
+    throw e;
   }
 }
 
