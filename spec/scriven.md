@@ -45,7 +45,7 @@ the ledger and the validators, and changes no ledger rule.
 | `settings` | contracts-library, unchanged | Holds the `WalletConfig` read by Spend. |
 | `lovelace_spending_period_limit` | contracts-library, unchanged | Caps pay per period (`max_spend` per `interval`). |
 | `fee_cap` | contracts-library, unchanged | Caps the fee of every payout. |
-| `no_hidden_outflows` | contracts-library function | Used by `scriven_admin` at Close. |
+| `no_hidden_outflows` | contracts-library function | Used by `scriven_admin` at Close and by `vote_gate` on every claim. |
 | `vote_gate` | **Scriven** | Spender: pay only with the DRep's vote, once per action. |
 | `funder_ledger` | **Scriven** | Depositor: who funded and how much. |
 | `scriven_admin` | **Scriven** | The wallet's admin: launch once, close with refunds, nothing else. |
@@ -68,8 +68,10 @@ State (its own `Data` in the wallet datum's `spenders`):
 `VoteGateState { paid: List<PaidAction { action: GovernanceActionId, paid_at: Int }> }`.
 
 `publish`: library `reference_publish` (Spender). Registration requires a valid
-config (`per_vote > 0`, `retention_ms > 0`, `max_paid > 0`,
-`term_start < term_end`) and `paid = []`. Unregistration is accepted only when
+config (`per_vote > 0`, `retention_ms >= min_retention_ms`, `max_paid > 0`,
+`term_start < term_end`) and `paid = []`. `min_retention_ms` is 70 days: twice
+(lifetime 6 + 1) mainnet epochs of 5 days, so no vault can be configured to
+forget a paid action while it can still be voted on. Unregistration is accepted only when
 the script leaves the wallet (Close).
 
 `withdraw` (every wallet Spend). All must hold:
@@ -88,6 +90,9 @@ the script leaves the wallet (Close).
    and its length is at most `max_paid`.
 7. Net lovelace outflow of the NFT-bearing wallet UTxOs
    `<= per_vote × length(fresh)`.
+8. `no_hidden_outflows` (library): no proposal procedures, no treasury
+   donation, no deposit-taking certificate in the claim.
+9. The config is valid (as at registration).
 
 Why pruning is safe: an action can receive votes for at most
 `(govActionLifetime + 1)` epochs after it is proposed, and it was proposed
@@ -122,7 +127,9 @@ lovelace, whose address has a key payment credential that signed.
 ### `scriven_admin` (the wallet's `admin`, withdraw-0)
 
 Parameters: `seed_utxo` (the wallet's seed), `wallet_token_name`,
-`config: AdminConfig { term_end, max_close_fee, min_payout }`.
+`config: AdminConfig { term_end, max_close_fee, min_payout }`, valid only with
+`0 < max_close_fee <= 3 ADA` and `0 < min_payout <= 2 ADA`, so a vault cannot be
+configured to make its refunds dust.
 
 `publish`: accepts registration only (library `accept_registration`), so its
 credential can never be deregistered to block a Close.
@@ -166,6 +173,16 @@ below the ledger's minimum UTxO the builder tops the treasury output up to
 
 A vault launched without a fee simply does not register it, so existing vaults
 and their script hashes are unaffected.
+
+## Record versions
+
+The deployment record carries a `version`. Version 2 (current) uses the
+validators above. Version 1 records, published before the 70-day memory floor,
+the admin's ceilings and the claim's `no_hidden_outflows` check, keep their
+original `vote_gate` and `scriven_admin` code, which the off-chain library ships
+frozen in `blueprint/legacy-v1.json`, so those vaults still verify, claim and
+close. Verify applies the same limits to every vault's terms and flags any
+record outside them.
 
 ## Transactions
 

@@ -8,13 +8,16 @@ import {
   Coins,
   Cpu,
   Download,
+  FileCode2,
   Flame,
   Gauge,
   HandCoins,
+  History,
   Hourglass,
   KeyRound,
   Landmark,
   Link2,
+  ListChecks,
   Loader2,
   Lock,
   type LucideIcon,
@@ -22,6 +25,7 @@ import {
   PenLine,
   Percent,
   Receipt,
+  Scale,
   RefreshCw,
   ShieldCheck,
   ThumbsDown,
@@ -43,6 +47,7 @@ import {
   buildDeposit,
   drepId,
   buildVoteAndClaim,
+  termsProblems,
   claimable,
   vaultReserve,
   protocolFeeOwed,
@@ -99,6 +104,49 @@ function NeedWallet({ children }: { children?: React.ReactNode }) {
   );
 }
 
+/** Every rule a funder relies on, from the vault's public record. */
+function Terms({ d }: { d: ScrivenDeployment }) {
+  const t = d.terms;
+  const unsafe = termsProblems(t);
+  const rows: { icon: LucideIcon; k: string; v: string; hint: string }[] = [
+    { icon: Vote, k: "Pay per vote", v: `${ada(t.perVote)} ADA`, hint: "Paid once per governance action" },
+    { icon: Gauge, k: "30-day cap", v: `${ada(t.periodMaxSpend)} ADA`, hint: "Most the DRep can take in any 30 days" },
+    { icon: History, k: "Memory", v: `${Math.round(t.retentionMs / 86_400_000)} days`, hint: "How long a paid action stays paid; longer than any action can be voted on" },
+    { icon: Scale, k: "Smallest refund", v: `${ada(t.minPayout)} ADA`, hint: "Smaller shares go to the largest funder" },
+    { icon: Receipt, k: "Close fee cap", v: `${ada(t.maxCloseFee)} ADA`, hint: "Most a Close may pay in fees" },
+    { icon: MinusCircle, k: "Abstain pays", v: t.payAbstain ? "Yes" : "No", hint: "Yes and No always pay the same" },
+    {
+      icon: Percent,
+      k: "Protocol fee",
+      v: t.protocolFee ? `${t.protocolFee.bps / 100}%` : "None",
+      hint: t.protocolFee ? `Of each payout, to ${short(t.protocolFee.treasury, 12, 6)}` : "No fee on this vault",
+    },
+    { icon: FileCode2, k: "Script version", v: `v${d.version}`, hint: d.version >= 2 ? "Limits enforced by the scripts" : "Earlier scripts; limits checked by Verify" },
+  ];
+  return (
+    <div className="grid gap-2">
+      <p className="flex items-center gap-2 font-display font-semibold">
+        <ListChecks className="h-4 w-4 text-accent" aria-hidden /> Terms
+        <span className="ml-auto">
+          <Chip icon={unsafe.length ? X : ShieldCheck} tone={unsafe.length ? "void" : "accent"}>
+            {unsafe.length ? "Unsafe terms" : "Within safe limits"}
+          </Chip>
+        </span>
+      </p>
+      <Stagger className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {rows.map((r) => (
+          <Item key={r.k} className="grid gap-1 rounded-[10px] border border-line px-3 py-2.5" >
+            <span title={r.hint} className="flex items-center gap-1.5 text-[0.72rem] text-muted">
+              <r.icon className="h-3.5 w-3.5 shrink-0" aria-hidden /> {r.k}
+            </span>
+            <span className="font-display font-semibold tnum">{r.v}</span>
+          </Item>
+        ))}
+      </Stagger>
+    </div>
+  );
+}
+
 function FundPanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: VaultState; phase: Phase; onDone(): void }) {
   const { wallet } = useWallet();
   const tx = useTx();
@@ -114,6 +162,7 @@ function FundPanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: V
   const presets = [...new Set([min, 10, 25, 50].filter((v) => v >= min))];
   return (
     <div className="grid gap-5">
+      <Terms d={d} />
       <div className="flex flex-wrap gap-2">
         <Chip icon={PenLine}>Credited to your signature</Chip>
         <Chip icon={Undo2}>Unearned share refunded</Chip>
@@ -414,6 +463,7 @@ function VerifyPanel({ d, id }: { d: ScrivenDeployment; id: string }) {
           </Chip>
         )}
       </div>
+      <Terms d={d} />
       <ul className="grid gap-2">
         {result.loading && <li className="flex items-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" /> Checking the chain</li>}
         {result.error && <Notice tone="void">{result.error}</Notice>}

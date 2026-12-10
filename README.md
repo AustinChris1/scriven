@@ -119,7 +119,9 @@ The app reads chain data through a small server proxy ([`frontend/api/bf.ts`](fr
 
 - **Self-proposed actions.** A DRep can propose Info actions and vote on them to collect pay. Each proposal locks `govActionDeposit` (100,000 ADA on mainnet) for its lifetime, and pay per period is capped by the library's period limit, so funders should size `per_vote` and the cap with that in mind.
 - **Vote quality is not judged.** Scriven pays for showing up, not for how the DRep votes; silence is what costs actions today.
-- **Re-votes.** CIP-1694 lets a DRep vote again on the same action. Paid actions are remembered for twice the longest time an action can still receive votes, so a re-vote is never paid twice.
+- **Re-votes.** CIP-1694 lets a DRep vote again on the same action. Paid actions are remembered for at least 70 days, twice the longest time a mainnet action can still receive votes, and `vote_gate` refuses to register a vault with a shorter memory, so a re-vote is never paid twice.
+- **Hostile terms.** The deployment record is public but anyone can publish one. The scripts refuse a memory under 70 days, a smallest refund above 2 ADA and a close fee cap above 3 ADA, so a vault cannot be set up to repay actions or to turn refunds into dust; Verify shows every term and flags any record outside these limits. Vaults launched before these checks (record version 1, including vault 1 below) keep their original scripts, frozen in `blueprint/legacy-v1.json`.
+- **Hidden outflows.** Claims and Close both run the library's `no_hidden_outflows`: no proposal, treasury donation or deposit-taking certificate can ride along.
 - **Frozen rules.** The admin script approves only Launch and a refunding Close; the library's `UpdatePermissions` can never pass, so `vote_gate` cannot be removed.
 - **Always closable.** The admin's stake credential can never be deregistered, and Close does not read Settings.
 - **Single vault UTxO.** One claim per block, which is plenty for one DRep.

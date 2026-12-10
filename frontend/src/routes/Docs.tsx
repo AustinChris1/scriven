@@ -571,8 +571,8 @@ export function Docs() {
             <Steps
               steps={[
                 { t: "Open the Verify tab", d: "Your browser rebuilds every script from the vault's public record." },
-                { t: "Read the checks", d: "Each one compares what the vault should be with what is on chain. All should show a tick." },
-                { t: "Check the terms", d: "Pay per vote, dates, caps and the fee are shown on the cheque and can be downloaded as the deployment record." },
+                { t: "Read the checks", d: "Each one compares what the vault should be with what is on chain, and the last one checks its terms are within Scriven's safe limits. All should show a tick." },
+                { t: "Check the terms", d: "The Terms card lists pay per vote, the 30-day cap, how long paid actions are remembered, the smallest refund, the close fee cap and the protocol fee. The full record can be downloaded." },
               ]}
             />
           </Section>
@@ -614,7 +614,7 @@ export function Docs() {
               <Reveal className="rounded-[12px] border border-accent/40 p-4">
                 <p className="flex items-center gap-2 font-display font-semibold"><BadgeCheck className="h-4 w-4 text-accent" aria-hidden /> Enforced on chain</p>
                 <ul className="mt-3 grid gap-2 text-[0.93rem] text-muted">
-                  {["No vote, no pay", "One payment per proposal", "Pay only during the term", "Capped per vote and per 30 days", "Rules frozen at launch", "Refunds owed to every funder", "2% fee, never more than 10%"].map((t) => (
+                  {["No vote, no pay", "One payment per proposal, remembered for at least 70 days", "Pay only during the term", "Capped per vote and per 30 days", "Rules frozen at launch", "Refunds owed to every funder, never set up as dust", "Close fee at most 3 ADA", "No proposals or donations hidden in a claim", "2% fee, never more than 10%"].map((t) => (
                     <li key={t} className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />{t}</li>
                   ))}
                 </ul>

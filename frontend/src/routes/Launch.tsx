@@ -30,6 +30,7 @@ import {
   buildLaunchStep2,
   buildPublishReferenceScripts,
   buildSeedSplit,
+  MIN_RETENTION_MS,
   type ScrivenDeployment,
   type ScrivenTerms,
 } from "@scriven";
@@ -68,7 +69,7 @@ async function chainParams() {
   const epochMs = g.epoch_length * g.slot_length * 1000;
   return {
     drepDeposit: BigInt(p.drep_deposit),
-    retentionMs: 2 * (Number(p.gov_action_lifetime) + 1) * epochMs,
+    retentionMs: Math.max(MIN_RETENTION_MS, 2 * (Number(p.gov_action_lifetime) + 1) * epochMs),
   };
 }
 
