@@ -8,6 +8,12 @@ Scriven is a [ContractsLibrary](https://github.com/input-output-hk/contracts-lib
 
 The mark is one unbroken signature stroke ending in a seal: signed once, paid once.
 
+## Team
+
+| Member | Role |
+|---|---|
+| Austin Chris ([AustinChris1](https://github.com/AustinChris1)) | Protocol design, validators, off-chain, web app |
+
 ## Why
 
 A treasury withdrawal needs Yes from 67% of active DRep stake, and an active DRep who stays silent counts against it. Nothing on chain rewards a DRep for showing up. CIP-0149 describes DRep pay as metadata only. Scriven makes the pay conditional on the vote itself, enforced by the ledger and the validators, with no ledger change.
@@ -52,6 +58,22 @@ A vault launched through the web app with a CIP-95 wallet:
 | Deposits | [`c8b81d81…`](https://preprod.cardanoscan.io/transaction/c8b81d8149d0d525b86b57e2c75681076dde7dc3c81ff64bfed0ac8bfcbb9f04), [`8bf34301…`](https://preprod.cardanoscan.io/transaction/8bf34301f6845e014686ddf8fea726b39ed02786807b123794c584c35bd7d8f3) |
 | Vault address | `addr_test1wrm9knues90pu4pp4pt6xx0ts69zl6rrczm2rfge80g7lug6n0yxy` |
 
+### Deployed scripts
+
+Every Scriven script is parameterised by its vault, so each vault has its own hashes. These are the preprod vault above:
+
+| Script | Source | Role | Hash / policy ID | Address | Reference UTxO |
+|---|---|---|---|---|---|
+| `scriven_admin` | New | withdraw-0 stake script | `23c4974a69a3ce26ec4ec0abc58a0c299943b4bed6b4ae4eeeec0064` | `stake_test17q3uf962dx3uufhvfmq2h3v2ps5ejsa5hmttftjwamkqqeqd8unra` | 3d0c8c55…#2 |
+| `vote_gate` | New | withdraw-0 stake script | `dfb5aa256b841d6a7d41235cbd090c40979d2c1750017e10a566114e` | `stake_test17r0mt239dwzp66nagy34e0gfp3qf08fvzagqzlss54npznse9sjm5` | 3d0c8c55…#0 |
+| `funder_ledger` | New | withdraw-0 stake script | `869f358891b56e845fdb50221a37030dd94fb564281be4db7ca05320` | `stake_test17zrf7dvgjx6kapzlmdgzyx3hqvxajna4vs5phexm0js9xgqfcvhrc` | 895bcd3e…#1 |
+| Smart wallet | ContractsLibrary | payment script and NFT policy ID | `f65b4f99815e1e5421a857a319eb868a2fe863c0b6a1a5193bd1eff1` | `addr_test1wrm9knues90pu4pp4pt6xx0ts69zl6rrczm2rfge80g7lug6n0yxy` | 895bcd3e…#0 |
+| Settings | ContractsLibrary | policy ID | `b0d89d6837c746abfd4a16186c85fdb21409b0010c3dfa71e722659d` | `addr_test1wzcd38tgxlr5d2lafgtpsmy9lkepgzdsqyxrm7n3uu3xt8gp875t0` | inline |
+| `lovelace_spending_period_limit` | ContractsLibrary | withdraw-0 stake script | `9c32743fdb41eb571dc8108a3359f5fe459655caa0e61eadf7cbb971` | `stake_test17zwryaplmdq7k4caeqgg5v6e7hlyt9j4e2swv84d7l9mjug94ypeh` | 3d0c8c55…#1 |
+| `fee_cap` | ContractsLibrary | withdraw-0 stake script | `e6c10718d73182fcec40d74119ab4597fbe09ffa4b56988f40ed902f` | `stake_test17rnvzpcc6ucc9l8vgrt5zxdtgktlhcyllf94dxy0grkeqtclj0v2p` | 3d0c8c55…#3 |
+
+Vault NFT unit: `f65b4f99815e1e5421a857a319eb868a2fe863c0b6a1a5193bd1eff17363726976656e`
+
 Every vault is listed from the chain: launch step 2 carries the vault's public deployment record under metadata label `7741`, and the app's Verify tab re-derives every script hash from it and checks the live vault against it.
 
 ## Run it
@@ -63,19 +85,18 @@ just build                       # on-chain first, so the blueprint exists
 just test                        # 74 Aiken checks, then the off-chain tests
 ```
 
-End to end on a local devnet with real Conway governance (register a DRep, propose two actions, launch, two deposits, vote and claim, a rejected re-vote and a rejected vote-less claim, close with refunds):
+`just test` also starts a throwaway Yaci devnet and runs the Scriven end-to-end test on it with real Conway governance: register a DRep, propose three actions, launch, two deposits, vote and claim, then a rejected re-vote, a rejected vote-less claim and a rejected payout over the period cap, and finally a close with exact pro-rata refunds. Against a devnet you keep running:
 
 ```bash
 just -f devnet/Justfile dev      # leave running
-cd off-chain && CARDANO_INIT_REQUIRE_DEVNET=1 npx vitest run src/scriven.integration.test.ts
+just e2e
 ```
 
-The web app:
+The web app, against preprod, with your own provider key:
 
 ```bash
-cd frontend
-cp .env.example .env.local       # indexer URL and key
-pnpm install && pnpm dev
+cp frontend/.env.example frontend/.env.local   # set INDEXER_URL and INDEXER_KEY
+just frontend                                  # http://localhost:5173
 ```
 
 The app reads chain data through a small server proxy ([`frontend/api/bf.ts`](frontend/api/bf.ts)) in the Blockfrost API shape, so the indexer key never reaches the browser and only the paths the app uses pass. Blockfrost's hosted API is shutting down, so the live deployment points `INDEXER_URL` at Demeter's Blockfrost-compatible endpoint; any Blockfrost-shaped indexer works. Transactions are signed and submitted by the user's CIP-30 wallet. Deploy on Vercel with Root Directory `frontend`.

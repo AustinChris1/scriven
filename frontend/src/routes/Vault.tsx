@@ -455,7 +455,7 @@ export function Vault() {
                   type="button"
                   aria-selected={current === t.id}
                   onClick={() => (setTab(t.id), setPicked(true))}
-                  className={`relative px-3.5 pb-3 pt-1 font-display text-[0.98rem] transition-colors duration-150 ${current === t.id ? "text-fg" : "text-muted hover:text-fg"}`}
+                  className={`relative shrink-0 whitespace-nowrap px-3 pb-3 pt-1 font-display sm:px-3.5 text-[0.98rem] transition-colors duration-150 ${current === t.id ? "text-fg" : "text-muted hover:text-fg"}`}
                 >
                   {t.label}
                   {current === t.id && (

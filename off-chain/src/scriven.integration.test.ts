@@ -153,6 +153,7 @@ const lovelaceAt = async (provider: YaciProvider, address: string) =>
     };
     const action0 = await propose();
     const action1 = await propose();
+    const action2 = await propose();
 
     // 3. Launch the vault: funding for ~3 minutes, then a 2-minute pay term.
     const now = await chainTime(provider);
@@ -171,7 +172,7 @@ const lovelaceAt = async (provider: YaciProvider, address: string) =>
       maxCloseFee: 3 * ADA,
       minPayout: 2 * ADA,
       periodMs: 3_600_000,
-      periodMaxSpend: 30 * ADA,
+      periodMaxSpend: 25 * ADA,
       maxPayoutFee: 3 * ADA,
     });
     await waitForTx(provider, await signAndSubmit(launch1.built));
@@ -226,7 +227,14 @@ const lovelaceAt = async (provider: YaciProvider, address: string) =>
       }),
     ).rejects.toThrow();
 
-    // 8. After the term anyone can close; every funder gets their share.
+    // 8. A fresh vote whose full pay would pass the period cap (20 + 10 > 25): rejected by the library's period limit.
+    await expect(
+      buildVoteAndClaim(ctx, drep.wallet, d, [{ action: action2, vote: "yes" }], { ignoreCap: true }),
+    ).rejects.toThrow();
+    const capped = await buildVoteAndClaim(ctx, drep.wallet, d, [{ action: action2, vote: "yes" }]);
+    expect(capped.payout).toBe(5 * ADA);
+
+    // 9. After the term anyone can close; every funder gets their share.
     await waitUntil(provider, termEnd + 1_000);
     const before = await Promise.all(
       [drep, funder1, funder2].map((w) => lovelaceAt(provider, w.address)),

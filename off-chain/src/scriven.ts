@@ -855,7 +855,7 @@ export async function buildVoteAndClaim(
   wallet: TxWallet,
   d: ScrivenDeployment,
   votes: VoteChoice[],
-  unsafe?: { omitVote?: boolean; payFor?: GovActionId[] },
+  unsafe?: { omitVote?: boolean; payFor?: GovActionId[]; ignoreCap?: boolean },
 ): Promise<{ built: BuiltTx; paidFor: GovActionId[]; payout: number }> {
   const builder = new TxBuilder({ network: ctx.network, provider: ctx.provider });
   const { changeAddress } = await builder.readPayer(wallet);
@@ -887,7 +887,7 @@ export async function buildVoteAndClaim(
   }
   const periodNow = nextPeriodState(vault.period, from, t.periodMs, 0);
   const room = t.periodMaxSpend - periodNow.accSpend;
-  const payout = Math.min(t.perVote * fresh.length, room);
+  const payout = unsafe?.ignoreCap ? t.perVote * fresh.length : Math.min(t.perVote * fresh.length, room);
   if (payout <= 0) throw new Error("This period's spending cap is used up.");
   const paid = [...kept, ...fresh.map((action) => ({ action, paidAt: until }))];
 

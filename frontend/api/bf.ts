@@ -1,8 +1,8 @@
 // Indexer proxy (Blockfrost API shape): the browser never sees the key, and only the reads and the submit the app uses pass.
-const NETWORK = process.env.BLOCKFROST_NETWORK ?? "preprod";
-const BASE = (process.env.INDEXER_URL ?? `https://cardano-${NETWORK}.blockfrost.io/api/v0`).replace(/\/+$/, "");
-const KEY = process.env.INDEXER_KEY ?? process.env.BLOCKFROST_PROJECT_ID ?? "";
-const KEY_HEADER = process.env.INDEXER_KEY_HEADER ?? "project_id";
+const NETWORK = process.env.BLOCKFROST_NETWORK || "preprod";
+const BASE = (process.env.INDEXER_URL || `https://cardano-${NETWORK}.blockfrost.io/api/v0`).replace(/\/+$/, "");
+const KEY = process.env.INDEXER_KEY || process.env.BLOCKFROST_PROJECT_ID || "";
+const KEY_HEADER = process.env.INDEXER_KEY_HEADER || "project_id";
 
 const READS =
   /^(blocks\/latest|epochs\/latest\/parameters|genesis|addresses\/[^/]+(\/utxos|\/transactions)?|txs\/[0-9a-f]{64}(\/utxos|\/metadata)?|metadata\/txs\/labels\/\d+|governance\/(proposals|dreps)(\/[^?]*)?|accounts\/[^/]+|scripts\/[0-9a-f]{56}(\/cbor)?|assets\/[0-9a-f]+(\/addresses)?)$/;
