@@ -105,6 +105,7 @@ const lovelaceAt = async (provider: YaciProvider, address: string) =>
     const funder1 = await freshWallet(provider, ["10", "500"]);
     const funder2 = await freshWallet(provider, ["10", "500"]);
     const keeper = await freshWallet(provider, ["10", "100"]);
+    const treasury = await freshWallet(provider, ["5"]);
 
     const network = await resolveNetwork(
       {
@@ -174,6 +175,7 @@ const lovelaceAt = async (provider: YaciProvider, address: string) =>
       periodMs: 3_600_000,
       periodMaxSpend: 25 * ADA,
       maxPayoutFee: 3 * ADA,
+      protocolFee: { bps: 200, treasury: treasury.address },
     });
     await waitForTx(provider, await signAndSubmit(launch1.built));
     const d = launch1.deployment;
@@ -198,16 +200,25 @@ const lovelaceAt = async (provider: YaciProvider, address: string) =>
     expect(vault.lovelace).toBe(85 * ADA);
     expect(vault.funders.map((f) => f.amount)).toEqual([5 * ADA, 50 * ADA, 30 * ADA]);
 
-    // 5. Pay opens. The DRep votes on both actions and is paid in the same tx.
+    // 5. Pay opens. A claim that keeps the protocol fee is rejected by protocol_fee.
     await waitUntil(provider, termStart + 1_000);
+    await expect(
+      buildVoteAndClaim(ctx, drep.wallet, d, [{ action: action0, vote: "yes" }], { skipProtocolFee: true }),
+    ).rejects.toThrow();
+
+    // The DRep votes on both actions and is paid in the same tx.
     const claim = await buildVoteAndClaim(ctx, drep.wallet, d, [
       { action: action0, vote: "yes" },
       { action: action1, vote: "no" },
     ]);
     expect(claim.payout).toBe(20 * ADA);
+    expect(claim.protocolFee).toBe(400_000);
+    const treasuryBefore = await lovelaceAt(provider, treasury.address);
     await waitForTx(provider, await signAndSubmit(claim.built));
     vault = (await fetchVault(provider, d))!;
     expect(vault.lovelace).toBe(65 * ADA);
+    // 2% of 20 ADA is below the minimum UTxO, so the DRep's wallet tops the treasury output up to 1 ADA.
+    expect((await lovelaceAt(provider, treasury.address)) - treasuryBefore).toBe(ADA);
     expect(vault.paid.map((p) => p.action.txHash).sort()).toEqual(
       [action0.txHash, action1.txHash].sort(),
     );

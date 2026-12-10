@@ -6,6 +6,7 @@ import {
   listDeployments,
   nextPeriodState,
   periodEnd,
+  protocolFeeOwed,
   prune,
   refundShares,
 } from "./scriven.js";
@@ -128,6 +129,21 @@ describe("refundShares", () => {
       expect(new Set(r.map((s) => s.address)).size).toBe(r.length);
       for (const s of r.slice(1)) expect(s.lovelace >= BigInt(min)).toBe(true);
     }
+  });
+});
+
+describe("protocolFeeOwed", () => {
+  const terms = (bps?: number) =>
+    ({ protocolFee: bps === undefined ? undefined : { bps, treasury: "addr_test1" } }) as never;
+
+  it("takes basis points of the payout, rounded down like protocol_fee", () => {
+    expect(protocolFeeOwed(terms(200), 5_000_000)).toBe(100_000);
+    expect(protocolFeeOwed(terms(200), 10_000_049)).toBe(200_000);
+  });
+
+  it("is zero without a fee or without a payout", () => {
+    expect(protocolFeeOwed(terms(), 5_000_000)).toBe(0);
+    expect(protocolFeeOwed(terms(200), 0)).toBe(0);
   });
 });
 

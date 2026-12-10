@@ -96,6 +96,8 @@ export type ScrivenTerms = {
   periodMaxSpend: number;
   /** Library fee cap on every payout transaction, lovelace. */
   maxPayoutFee: number;
+  /** Optional protocol fee: basis points of each payout sent to the treasury address. */
+  protocolFee?: { bps: number; treasury: string };
 };
 
 /** Public data that re-derives every script of a vault, so funders can verify it. */
@@ -132,6 +134,8 @@ export type ScrivenScripts = {
   periodLimitHash: string;
   feeCap: PlutusScript;
   feeCapHash: string;
+  protocolFee?: PlutusScript;
+  protocolFeeHash?: string;
 };
 
 export type PaidAction = { action: GovActionId; paidAt: number };
@@ -266,6 +270,13 @@ export function deriveScripts(d: ScrivenDeployment): ScrivenScripts {
     maxSpend: t.periodMaxSpend,
   });
   const feeCap = feeCapScript({ ...pinned, maxFee: t.maxPayoutFee });
+  const protocolFee = t.protocolFee
+    ? apply(compiled("protocol_fee.withdraw"), [
+        credentialToData(walletCredential),
+        d.walletTokenName,
+        mConStr0([t.protocolFee.bps, addressToData(t.protocolFee.treasury)]),
+      ])
+    : undefined;
 
   return {
     settings,
@@ -285,7 +296,18 @@ export function deriveScripts(d: ScrivenDeployment): ScrivenScripts {
     periodLimitHash: hashOf(periodLimit),
     feeCap,
     feeCapHash: hashOf(feeCap),
+    ...(protocolFee && { protocolFee, protocolFeeHash: hashOf(protocolFee) }),
   };
+}
+
+/** The delegated spender scripts every payout runs. */
+function spenderScripts(s: ScrivenScripts): PlutusScript[] {
+  return [s.voteGate, s.periodLimit, s.feeCap, ...(s.protocolFee ? [s.protocolFee] : [])];
+}
+
+/** Fee owed to the treasury on a payout, as `protocol_fee` checks it. */
+export function protocolFeeOwed(t: ScrivenTerms, payout: number): number {
+  return t.protocolFee && payout > 0 ? Math.floor((payout * t.protocolFee.bps) / 10_000) : 0;
 }
 
 /** The wallet datum for the given state, keyed by the derived script hashes. */
@@ -300,6 +322,7 @@ function walletDatum(
       { scriptHash: s.voteGateHash, data: voteGateStateToData(paid) },
       { scriptHash: s.periodLimitHash, data: spendingPeriodStateToData(period) },
       { scriptHash: s.feeCapHash, data: STATELESS },
+      ...(s.protocolFeeHash ? [{ scriptHash: s.protocolFeeHash, data: STATELESS }] : []),
     ],
     depositors: [
       { scriptHash: s.funderLedgerHash, data: funderLedgerToData(funders) },
@@ -554,9 +577,11 @@ export async function verifyVault(
   checks.push({ label: "Vault UTxO with its NFT exists", ok: vault !== null });
   if (vault) {
     const spenderHashes = vault.spenders.map((e) => e.scriptHash).sort();
-    const expected = [s.voteGateHash, s.periodLimitHash, s.feeCapHash].sort();
+    const expected = spenderScripts(s).map(hashOf).sort();
     checks.push({
-      label: "Spenders are exactly vote_gate, period limit and fee cap",
+      label: s.protocolFee
+        ? `Spenders are exactly vote_gate, period limit, fee cap and a ${d.terms.protocolFee!.bps / 100}% protocol fee`
+        : "Spenders are exactly vote_gate, period limit and fee cap",
       ok: JSON.stringify(spenderHashes) === JSON.stringify(expected),
     });
     checks.push({
@@ -596,7 +621,7 @@ export function unspendableAddress(networkId: 0 | 1): string {
 
 /** The scripts a vault's transactions witness, largest first. */
 function referencedScripts(s: ScrivenScripts): PlutusScript[] {
-  return [s.wallet, s.admin, s.voteGate, s.funderLedger, s.periodLimit, s.feeCap].sort(
+  return [s.wallet, s.admin, s.funderLedger, ...spenderScripts(s)].sort(
     (a, b) => b.code.length - a.code.length,
   );
 }
@@ -763,7 +788,7 @@ export async function buildLaunchStep1(
   return { built, deployment };
 }
 
-/** Launch 2/2: mint the wallet NFT wired to the four delegated scripts, crediting the DRep's initial value. */
+/** Launch 2/2: mint the wallet NFT wired to its delegated scripts, crediting the DRep's initial value. */
 export async function buildLaunchStep2(
   ctx: ScrivenContext,
   wallet: TxWallet,
@@ -783,9 +808,7 @@ export async function buildLaunchStep2(
       { kind: "script", hash: s.adminHash },
       { scriptCbor: s.admin.code },
     ),
-    [s.voteGate, s.periodLimit, s.feeCap, s.funderLedger].map(
-      registerWithdrawalScript,
-    ),
+    [...spenderScripts(s), s.funderLedger].map(registerWithdrawalScript),
     mint.plutus({
       script: s.wallet,
       redeemer: { data: (tx) => walletMintRedeemer(tx.output("wallet")) },
@@ -855,8 +878,8 @@ export async function buildVoteAndClaim(
   wallet: TxWallet,
   d: ScrivenDeployment,
   votes: VoteChoice[],
-  unsafe?: { omitVote?: boolean; payFor?: GovActionId[]; ignoreCap?: boolean },
-): Promise<{ built: BuiltTx; paidFor: GovActionId[]; payout: number }> {
+  unsafe?: { omitVote?: boolean; payFor?: GovActionId[]; ignoreCap?: boolean; skipProtocolFee?: boolean },
+): Promise<{ built: BuiltTx; paidFor: GovActionId[]; payout: number; protocolFee: number }> {
   const builder = new TxBuilder({ network: ctx.network, provider: ctx.provider });
   const { changeAddress } = await builder.readPayer(wallet);
   const s = deriveScripts(d);
@@ -889,7 +912,8 @@ export async function buildVoteAndClaim(
   const room = t.periodMaxSpend - periodNow.accSpend;
   const payout = unsafe?.ignoreCap ? t.perVote * fresh.length : Math.min(t.perVote * fresh.length, room);
   if (payout <= 0) throw new Error("This period's spending cap is used up.");
-  const paid = [...kept, ...fresh.map((action) => ({ action, paidAt: until }))];
+  const protocolFee = unsafe?.skipProtocolFee ? 0 : protocolFeeOwed(t, payout);
+  const paid =[...kept, ...fresh.map((action) => ({ action, paidAt: until }))];
 
   const change = vault.utxo.output.amount.map((a) =>
     a.unit === "lovelace"
@@ -914,19 +938,26 @@ export async function buildVoteAndClaim(
         vault.funders,
       ),
       payoutAddress: changeAddress,
-      payoutAmount: [{ unit: "lovelace", quantity: String(payout) }],
+      payoutAmount: [{ unit: "lovelace", quantity: String(payout - protocolFee) }],
       changeAmount: change,
       signers: [t.drepPaymentKeyHash],
-      spenderScripts: [s.voteGate, s.periodLimit, s.feeCap],
+      spenderScripts: spenderScripts(s),
       validFrom: from,
       validUntil: until,
     }),
+    // Below the ledger's minimum UTxO the DRep's wallet tops the treasury output up to 1 ADA.
+    protocolFee > 0
+      ? output({
+          address: t.protocolFee!.treasury,
+          value: { lovelace: BigInt(Math.max(protocolFee, 1_000_000)) },
+        })
+      : [],
   ];
   const built = await builder.build(
     await useReferenceScripts(parts, ctx.provider, d),
     { payer: wallet },
   );
-  return { built, paidFor: fresh, payout };
+  return { built, paidFor: fresh, payout, protocolFee };
 }
 
 /** Fee a Close pays from the vault; fixed so refunds match the chain exactly. */
@@ -959,7 +990,7 @@ export async function buildClose(
         walletUtxo: vault.utxo,
         admin: { kind: "script", hash: s.adminHash },
         authorizer: { scriptCbor: s.admin.code },
-        deregisterScripts: [s.voteGate, s.periodLimit, s.feeCap, s.funderLedger],
+        deregisterScripts: [...spenderScripts(s), s.funderLedger],
       }),
       validity({ from }),
       refunds.map((r) =>
