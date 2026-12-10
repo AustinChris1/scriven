@@ -3,6 +3,8 @@ import { ArrowRight, Plus, Search } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+import { drepId } from "@scriven";
+
 import { DigitCells } from "../components/DigitCells";
 import { Mark } from "../components/Mark";
 import { ButtonLink, inputClass, Notice } from "../components/ui";
@@ -105,7 +107,7 @@ export function Vaults() {
                     <span className="font-mono text-xs text-muted">No. {short(v.id, 8, 6)}</span>
                   </p>
                   <p className="mt-2 truncate font-mono text-sm text-muted">
-                    Pays DRep {short(t.drep.hash, 10, 6)}, {ada(t.perVote)} ADA per vote
+                    Pays DRep {short(drepId(t.drep.hash, t.drep.kind === "script"), 10, 6)}, {ada(t.perVote)} ADA per vote
                   </p>
                   <p className="mt-1 text-sm text-muted">
                     Term {new Date(t.termStart).toLocaleDateString()} to {new Date(t.termEnd).toLocaleDateString()},{" "}

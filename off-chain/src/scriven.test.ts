@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   compareActions,
+  drepId,
   listDeployments,
   nextPeriodState,
   periodEnd,
@@ -127,6 +128,14 @@ describe("refundShares", () => {
       expect(new Set(r.map((s) => s.address)).size).toBe(r.length);
       for (const s of r.slice(1)) expect(s.lovelace >= BigInt(min)).toBe(true);
     }
+  });
+});
+
+describe("drepId", () => {
+  it("encodes a key hash as a CIP-129 DRep id", () => {
+    expect(drepId("12dcc3abb947852608a14418602109503a4e64dd2f0bc5e8f018b843")).toBe(
+      "drep1ygfdesath9rc2fsg59zpscppp9gr5nnym5hsh30g7qvtssc24kd5y",
+    );
   });
 });
 

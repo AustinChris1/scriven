@@ -75,8 +75,8 @@ async function readDrep(api: Cip30Api): Promise<Connected["drep"]> {
     const core = await mesh();
     const key = core.Ed25519PublicKey.fromHex(pub as Parameters<typeof core.Ed25519PublicKey.fromHex>[0]);
     const keyHash = key.hash().hex();
-    const id = core.buildDRepID(pub as Parameters<typeof core.buildDRepID>[0], NETWORK_ID);
-    return { keyHash, id };
+    const { drepId } = await import("@scriven");
+    return { keyHash, id: drepId(keyHash) };
   } catch {
     return null;
   }

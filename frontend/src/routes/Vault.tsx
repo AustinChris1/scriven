@@ -7,6 +7,7 @@ import { useParams } from "react-router-dom";
 import {
   buildClose,
   buildDeposit,
+  drepId,
   buildVoteAndClaim,
   CLOSE_FEE,
   deriveScripts,
@@ -143,7 +144,7 @@ function VotePanel({ d, vault, phase, onDone }: { d: ScrivenDeployment; vault: V
       ) : !isDrep ? (
         <Notice tone="void">
           The connected wallet's DRep key is {wallet.drep ? short(wallet.drep.keyHash, 8, 6) : "not shared"}; this vault
-          pays DRep {short(t.drep.hash, 8, 6)}. You can read the actions below, but only that DRep can claim.
+          pays DRep {short(drepId(t.drep.hash, t.drep.kind === "script"), 10, 6)}. You can read the actions below, but only that DRep can claim.
         </Notice>
       ) : !isPayee ? (
         <Notice tone="void">Connect with the payment address that launched the vault: it is the Settings signer.</Notice>
@@ -419,7 +420,7 @@ export function Vault() {
 
       <Cheque
         serial={short(id, 10, 6)}
-        payee={`DRep key ${d.terms.drep.hash}`}
+        payee={drepId(d.terms.drep.hash, d.terms.drep.kind === "script")}
         amount={ada(d.terms.perVote)}
         amountNote={`ADA per vote, once per action${d.terms.payAbstain ? ", Abstain included" : ""}`}
         abstainPays={d.terms.payAbstain}

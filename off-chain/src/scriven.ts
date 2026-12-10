@@ -444,6 +444,11 @@ function bech32Address(hex: string, hrp: string): string {
   return `${hrp}1${[...words, ...checksum].map((w) => CHARSET[w]).join("")}`;
 }
 
+/** CIP-129 DRep id: header 0x22 for a key hash, 0x23 for a script hash. */
+export function drepId(hash: string, script = false): string {
+  return bech32Address((script ? "23" : "22") + hash, "drep");
+}
+
 /** Decode a vault UTxO's datum into its Scriven state. */
 export function decodeVault(
   utxo: UTxO,
