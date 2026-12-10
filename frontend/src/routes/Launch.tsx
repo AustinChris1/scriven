@@ -59,10 +59,15 @@ function RegisterDrep({ wallet, onDone }: { wallet: Connected; onDone(): void })
         onClick={async () => {
           const builder = new TxBuilder({ network: ctx.network, provider });
           const ok = await tx.run(() =>
-            builder.build([certificate.drepRegistration({ drep: { type: "KEY", value: wallet.drep!.keyHash } })], {
-              payer: wallet.api as unknown as TxWallet,
-              deposits: { drepDeposit: params.data!.drepDeposit },
-            } as Parameters<TxBuilder["build"]>[1]),
+            builder.build(
+              [
+                certificate.drepRegistration({
+                  drep: { type: "KEY", value: wallet.drep!.keyHash },
+                  deposit: params.data!.drepDeposit,
+                }),
+              ],
+              { payer: wallet.api as unknown as TxWallet },
+            ),
           );
           if (ok) onDone();
         }}
