@@ -12,7 +12,7 @@ import {
 } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { hasBundledBlueprint } from "./contract.js";
+import { hasBundledBlueprint } from "./blueprint.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
 import {
   buildClose,

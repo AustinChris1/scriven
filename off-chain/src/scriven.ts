@@ -55,7 +55,7 @@ import {
 } from "@contracts-library/meshjs";
 
 import { bundledBlueprint, legacyBlueprints } from "./blueprint.generated.js";
-import { findValidator } from "./contract.js";
+import { findValidator } from "./blueprint.js";
 
 // ------------------------------------------------------------------ types
 

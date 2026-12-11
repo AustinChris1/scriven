@@ -96,7 +96,16 @@ Requirements: [Aiken](https://aiken-lang.org) v1.1.24, Node 22+, pnpm, [just](ht
 
 ```bash
 just build                       # on-chain first, so the blueprint exists
-just test                        # 84 Aiken checks, then the off-chain tests
+just test                        # 83 Aiken checks, then the off-chain tests
+```
+
+Check any preprod vault from the terminal, no key needed:
+
+```bash
+cd off-chain && npm install
+export CARDANO_NETWORK=preprod BLOCKFROST_PROJECT_ID=https://scriven-tau.vercel.app/api/bf
+npx tsx src/cli.ts vaults                      # every vault, its balance and paid actions
+npx tsx src/cli.ts verify <launch tx hash>     # the same checks as the Verify tab
 ```
 
 `just test` also starts a throwaway Yaci devnet and runs the Scriven end-to-end test on it with real Conway governance: register a DRep, propose three actions, launch a vault with a 2% protocol fee, two deposits, a rejected claim that skips the fee, vote and claim with the fee paid to the treasury, then a rejected re-vote, a rejected vote-less claim and a rejected payout over the period cap, and finally a close with exact pro-rata refunds. Against a devnet you keep running:

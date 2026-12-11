@@ -365,7 +365,7 @@ function OneTransaction() {
 
 function Numbers() {
   const stats = [
-    { icon: ShieldX, value: 49, label: "attack tests, all rejected" },
+    { icon: ShieldX, value: 54, label: "attack tests, all rejected" },
     { icon: FileCode2, value: 4, label: "new Aiken scripts" },
     { icon: Library, value: 6, label: "ContractsLibrary parts reused" },
     { icon: Percent, value: 2, label: "protocol fee, enforced", suffix: "%" },

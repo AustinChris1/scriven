@@ -386,24 +386,6 @@
         }
       ]
     },
-    "giftcard/Action": {
-      "title": "Action",
-      "description": "Redeemer for the gift-card minting policy.",
-      "anyOf": [
-        {
-          "title": "Mint",
-          "dataType": "constructor",
-          "index": 0,
-          "fields": []
-        },
-        {
-          "title": "Burn",
-          "dataType": "constructor",
-          "index": 1,
-          "fields": []
-        }
-      ]
-    },
     "scriven/admin_logic/AdminConfig": {
       "title": "AdminConfig",
       "description": "Compile-time configuration.",

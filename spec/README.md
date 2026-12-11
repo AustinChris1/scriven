@@ -9,7 +9,7 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Conventions
 
-- One document per protocol or feature (e.g. `giftcard.md`). Add new ones next
+- One document per protocol or feature (e.g. `scriven.md`). Add new ones next
   to it and list them below.
 - Each document describes **actors**, **assets**, **validators** (parameters,
   datum, redeemer, and the rules they enforce), **transactions** (inputs,
@@ -24,6 +24,4 @@ against: if the code and the spec disagree, one of them is wrong.
 - [`scriven.md`](scriven.md): the Scriven vault: a contracts-library smart
   wallet that pays a DRep only with its own vote, once per governance action,
   and refunds funders pro rata. Validators `vote_gate`, `funder_ledger`,
-  `scriven_admin`; their invariants; known limits.
-- [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project (kept as the scaffold's reference example).
+  `scriven_admin`, `protocol_fee`; their invariants; known limits.
