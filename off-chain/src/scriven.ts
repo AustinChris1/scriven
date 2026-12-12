@@ -1071,6 +1071,39 @@ export async function buildClose(
   }
 }
 
+/** What Close would refund `address` from this vault now, with the same shares `scriven_admin` checks. */
+export function estimatedRefund(
+  terms: ScrivenTerms,
+  funders: Funder[],
+  lovelace: number,
+  address: string,
+  fee = Math.min(CLOSE_FEE, terms.maxCloseFee),
+): bigint {
+  return refundShares(funders, lovelace - fee, terms.minPayout).find((r) => r.address === address)?.lovelace ?? 0n;
+}
+
+/** Whether a funder entry belongs to this wallet: the same address, or the same stake key. */
+export function sameOwner(a: string, b: string): boolean {
+  if (a === b) return true;
+  try {
+    const x = deserializeAddress(a).stakeCredentialHash;
+    return x !== "" && x === deserializeAddress(b).stakeCredentialHash;
+  } catch {
+    return false;
+  }
+}
+
+/** Listed vaults whose term has ended and that are still open, so any keeper can close them now. */
+export async function closableVaults(fetcher: IFetcher, listed: ListedVault[]): Promise<ListedVault[]> {
+  const now = await chainTime(fetcher);
+  const out: ListedVault[] = [];
+  for (const l of listed) {
+    if (l.deployment.terms.termEnd > now) continue;
+    if (await fetchVault(fetcher, l.deployment)) out.push(l);
+  }
+  return out;
+}
+
 // --------------------------------------------------------------- registry
 
 /** Metadata label under which launch step 2 publishes the deployment record. */

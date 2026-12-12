@@ -1,17 +1,18 @@
 import { motion } from "framer-motion";
-import { ArrowRight, BadgeCheck, CalendarRange, Link2, Percent, Plus, Search, ShieldCheck, UserCheck, Users, Vote } from "lucide-react";
+import { ArrowRight, BadgeCheck, CalendarRange, Coins, Hourglass, Link2, Percent, PieChart, Plus, Search, ShieldCheck, Undo2, UserCheck, Users, Vote, Wallet } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { drepId } from "@scriven";
+import { drepId, estimatedRefund, sameOwner } from "@scriven";
 
 import { DigitCells } from "../components/DigitCells";
 import { Mark } from "../components/Mark";
-import { Chip } from "../components/visual";
+import { Bar, Chip, Item, Stagger } from "../components/visual";
 import { ButtonLink, inputClass, Notice } from "../components/ui";
 import { ada, NETWORK, short } from "../lib/format";
 import { useAsync, useNow } from "../lib/hooks";
-import { loadVaults, PHASE_LABEL, phaseOf, type Phase } from "../lib/vaults";
+import { loadVaults, PHASE_LABEL, phaseOf, type Phase, type VaultRow } from "../lib/vaults";
+import { useWallet } from "../lib/wallet";
 
 const PHASE_DOT: Record<Phase, string> = {
   funding: "bg-accent",
@@ -19,6 +20,73 @@ const PHASE_DOT: Record<Phase, string> = {
   ended: "bg-void",
   closed: "bg-line-strong",
 };
+
+function YourDeposits({ rows, now }: { rows: VaultRow[]; now: number }) {
+  const { wallet } = useWallet();
+  if (!wallet) return null;
+  const mine = rows.flatMap((v) => {
+    const f = v.vault?.funders.find((x) => sameOwner(x.address, wallet.address));
+    if (!v.vault || !f) return [];
+    const total = v.vault.funders.reduce((a, x) => a + x.amount, 0);
+    const back = Number(estimatedRefund(v.deployment.terms, v.vault.funders, v.vault.lovelace, f.address));
+    return [{ v, put: f.amount, share: f.amount / total, back, phase: phaseOf(v.deployment, v.vault, now) }];
+  });
+  const put = mine.reduce((a, m) => a + m.put, 0);
+  const back = mine.reduce((a, m) => a + m.back, 0);
+
+  return (
+    <section className="mt-10 rounded-[16px] border border-line-strong bg-cheque/60 p-5" aria-label="Your deposits">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="flex items-center gap-2 font-display text-lg font-semibold">
+          <Wallet className="h-4 w-4 text-accent" aria-hidden /> Your deposits
+        </p>
+        {mine.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            <Chip icon={Coins}>{ada(put)} ADA in</Chip>
+            <Chip icon={Undo2} tone="accent">~{ada(back)} ADA back now</Chip>
+          </div>
+        )}
+      </div>
+      {mine.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">No open vault holds a deposit from this wallet.</p>
+      ) : (
+        <Stagger as="ul" className="mt-4 grid gap-2">
+          {mine.map((m) => (
+            <Item as="li" key={m.v.id}>
+              <Link
+                to={`/vault/${m.v.id}`}
+                className="press grid gap-3 rounded-[12px] border border-line bg-bg/40 p-3.5 transition-colors duration-150 hover:border-accent sm:grid-cols-[1fr_auto] sm:items-center"
+              >
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-sm">
+                    <span className={`h-2 w-2 rounded-full ${PHASE_DOT[m.phase]}`} aria-hidden />
+                    <span className="font-display font-medium">{PHASE_LABEL[m.phase]}</span>
+                    <span className="font-mono text-xs text-muted">No. {short(m.v.id, 8, 6)}</span>
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <Chip icon={Coins}>{ada(m.put)} in</Chip>
+                    <Chip icon={PieChart}>{(m.share * 100).toFixed(1)}%</Chip>
+                    {m.phase === "ended" && <Chip icon={Hourglass} tone="void">Anyone can close it now</Chip>}
+                  </div>
+                  <Bar share={m.share} className="mt-2.5 max-w-xs" />
+                </div>
+                <div className="grid justify-items-end gap-1" title="Vault balance minus a 1 ADA close fee, split pro rata. Payouts to the DRep lower it.">
+                  <span className="flex items-center gap-1 text-[0.75rem] text-muted">
+                    <Undo2 className="h-3 w-3" aria-hidden /> {m.phase === "ended" ? "Back at close" : "Back if closed now"}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <DigitCells value={ada(m.back)} size="sm" />
+                    <span className="font-display text-sm text-muted">ADA</span>
+                  </div>
+                </div>
+              </Link>
+            </Item>
+          ))}
+        </Stagger>
+      )}
+    </section>
+  );
+}
 
 export function Vaults() {
   const { data, loading, error, reload } = useAsync(loadVaults, []);
@@ -62,6 +130,8 @@ export function Vaults() {
           <ArrowRight className="h-4 w-4" />
         </button>
       </form>
+
+      {data && !loading && <YourDeposits rows={data} now={now} />}
 
       <div className="mt-10 grid gap-4">
         {loading &&

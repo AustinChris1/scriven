@@ -27,5 +27,13 @@ vaults: _install
 verify txhash: _install
     npx tsx src/cli.ts verify {{txhash}}
 
+# Close the ended vault launched in <txhash>; the closer keeps its stake deposits. Needs MNEMONIC.
+close txhash: _install
+    npx tsx src/cli.ts close {{txhash}}
+
+# Close every ended, still-open vault. Pass --dry-run to only list them.
+keeper *flags: _install
+    npx tsx src/cli.ts keeper {{flags}}
+
 clean:
     @rm -rf node_modules dist

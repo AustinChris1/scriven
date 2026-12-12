@@ -1,6 +1,10 @@
+import { deserializeAddress, pubKeyAddress, serializeAddressObj } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import {
+  estimatedRefund,
+  sameOwner,
+  type ScrivenTerms,
   compareActions,
   drepId,
   listDeployments,
@@ -134,6 +138,38 @@ describe("refundShares", () => {
       expect(new Set(r.map((s) => s.address)).size).toBe(r.length);
       for (const s of r.slice(1)) expect(s.lovelace >= BigInt(min)).toBe(true);
     }
+  });
+});
+
+describe("funder view", () => {
+  const terms = { minPayout: 2_000_000, maxCloseFee: 3_000_000 } as ScrivenTerms;
+  const funders = [
+    { address: "drep", amount: 10_000_000 },
+    { address: "f1", amount: 10_000_000 },
+    { address: "f2", amount: 6_000_000 },
+  ];
+
+  it("estimates each refund from the vault minus the default close fee", () => {
+    expect(estimatedRefund(terms, funders, 21_000_000, "f1")).toBe(7_692_307n);
+    expect(estimatedRefund(terms, funders, 21_000_000, "f2")).toBe(4_615_384n);
+    expect(estimatedRefund(terms, funders, 21_000_000, "drep")).toBe(7_692_309n);
+  });
+
+  it("uses the real fee when given one, and owes a stranger nothing", () => {
+    expect(estimatedRefund(terms, funders, 21_000_000, "f2", 1_200_000)).toBe(4_569_230n);
+    expect(estimatedRefund(terms, funders, 21_000_000, "nobody")).toBe(0n);
+  });
+
+  it("matches a funder by address or by stake key, never by payment key alone", () => {
+    const me = "addr_test1qpy33m6pct28wxt8kax56lghzpkrcurawxktlg8l62m0e33l3w7qe4ecjkn2ud52wyway8mrznd5gcn5gqxen9ptxnsqk7el9a";
+    const { pubKeyHash, stakeCredentialHash } = deserializeAddress(me);
+    const otherPayment = serializeAddressObj(pubKeyAddress("ab".repeat(28), stakeCredentialHash), 0);
+    const otherStake = serializeAddressObj(pubKeyAddress(pubKeyHash, "cd".repeat(28)), 0);
+    const enterprise = serializeAddressObj(pubKeyAddress(pubKeyHash), 0);
+    expect(sameOwner(me, me)).toBe(true);
+    expect(sameOwner(otherPayment, me)).toBe(true);
+    expect(sameOwner(otherStake, me)).toBe(false);
+    expect(sameOwner(enterprise, me)).toBe(false);
   });
 });
 

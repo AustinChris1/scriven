@@ -22,6 +22,8 @@ import {
   buildPublishReferenceScripts,
   buildVoteAndClaim,
   chainTime,
+  closableVaults,
+  estimatedRefund,
   fetchVault,
   type GovActionId,
   type ScrivenContext,
@@ -259,7 +261,11 @@ const lovelaceAt = async (provider: YaciProvider, address: string) =>
     expect(capped.payout).toBe(5 * ADA);
 
     // 9. After the term anyone can close; every funder gets their share.
+    const listed = [{ id: "e2e", deployment: d }];
+    expect(await closableVaults(provider, listed)).toEqual([]);
     await waitUntil(provider, termEnd + 1_000);
+    expect((await closableVaults(provider, listed)).map((l) => l.id)).toEqual(["e2e"]);
+    const open = (await fetchVault(provider, d))!;
     const before = await Promise.all(
       [drep, funder1, funder2].map((w) => lovelaceAt(provider, w.address)),
     );
@@ -267,6 +273,7 @@ const lovelaceAt = async (provider: YaciProvider, address: string) =>
     const closeTx = await signAndSubmit(close.built);
     await waitForTx(provider, closeTx);
     expect(await fetchVault(provider, d)).toBeNull();
+    expect(await closableVaults(provider, listed)).toEqual([]);
 
     const pot = 65 * ADA - Number(close.built.fee);
     const share = (amount: number) => Math.floor((pot * amount) / (85 * ADA));
@@ -277,5 +284,9 @@ const lovelaceAt = async (provider: YaciProvider, address: string) =>
     expect(gained[0]).toBe(share(5 * ADA));
     expect(gained[2]).toBe(share(30 * ADA));
     expect(gained[1]).toBe(pot - share(5 * ADA) - share(30 * ADA));
+    // The funder view's estimate, given the real fee, is exactly what each funder got.
+    [drep, funder1, funder2].forEach((w, i) =>
+      expect(Number(estimatedRefund(d.terms, open.funders, open.lovelace, w.address, Number(close.built.fee)))).toBe(gained[i]),
+    );
   }, 900_000);
 });

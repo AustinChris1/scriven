@@ -108,6 +108,16 @@ npx tsx src/cli.ts vaults                      # every vault, its balance and pa
 npx tsx src/cli.ts verify <launch tx hash>     # the same checks as the Verify tab
 ```
 
+Anyone can be the keeper. With a throwaway `MNEMONIC` in `off-chain/.env.local`, the CLI closes ended vaults and the closer keeps their script stake deposits:
+
+```bash
+npx tsx src/cli.ts keeper --dry-run            # vaults whose term ended and are still open
+npx tsx src/cli.ts keeper                      # close them all, refunding every funder pro rata
+npx tsx src/cli.ts close <launch tx hash>      # close one
+```
+
+Funders who connect a wallet on the Cheque book see every vault holding their deposit, their share, and what Close would refund them now, computed with the same shares `scriven_admin` enforces.
+
 `just test` also starts a throwaway Yaci devnet and runs the Scriven end-to-end test on it with real Conway governance: register a DRep, propose three actions, launch a vault with a 2% protocol fee, two deposits, a rejected claim that skips the fee, vote and claim with the fee paid to the treasury, then a rejected re-vote, a rejected vote-less claim and a rejected payout over the period cap, and finally a close with exact pro-rata refunds. Against a devnet you keep running:
 
 ```bash

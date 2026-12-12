@@ -1,11 +1,20 @@
 import { resolveScriptHash } from "@meshsdk/core";
 
 import { bundledBlueprint } from "./blueprint.js";
-import { createProvider, loadEnv } from "./node.js";
-import { deriveScripts, fetchDeployment, fetchVault, listDeployments, verifyVault } from "./scriven.js";
+import { createProvider, createWalletFromEnv, loadEnv, resolveNetwork, waitForTx } from "./node.js";
+import {
+  buildClose,
+  closableVaults,
+  deriveScripts,
+  fetchDeployment,
+  fetchVault,
+  listDeployments,
+  type ScrivenDeployment,
+  verifyVault,
+} from "./scriven.js";
 
-// Read-only Scriven CLI; vaults are launched and driven from the web app.
-//   npx tsx src/cli.ts status | vaults | verify <launchTxHash>
+// Scriven CLI: read and verify vaults, and close ended ones as a keeper (MNEMONIC needed only to close).
+//   npx tsx src/cli.ts status | vaults | verify <launchTxHash> | close <launchTxHash> | keeper [--dry-run]
 
 const ada = (lovelace: number) => `${(lovelace / 1_000_000).toFixed(2)} ADA`;
 
@@ -53,6 +62,39 @@ async function verify(launchTxHash: string): Promise<void> {
   if (!ok) process.exitCode = 1;
 }
 
+async function keeperWallet() {
+  const env = loadEnv();
+  if (!env.ok) throw new Error(`Missing configuration: ${env.missing.join(", ")}. See .env.example.`);
+  const { wallet, provider: p } = await createWalletFromEnv(env.env);
+  return { wallet, p, ctx: { provider: p, network: await resolveNetwork(env.env, p) } };
+}
+
+async function closeOne(k: Awaited<ReturnType<typeof keeperWallet>>, id: string, d: ScrivenDeployment) {
+  const { built, refunds } = await buildClose(k.ctx, k.wallet, d);
+  await built.sign();
+  await built.submit();
+  await waitForTx(k.p, built.txHash, await k.wallet.getChangeAddress());
+  console.log(`Closed ${id}\n  tx ${built.txHash}`);
+  for (const r of refunds) console.log(`  refund ${ada(Number(r.lovelace)).padStart(12)}  ${r.address}`);
+}
+
+async function close(launchTxHash: string): Promise<void> {
+  const k = await keeperWallet();
+  const d = await fetchDeployment(k.p, launchTxHash);
+  if (!d) throw new Error(`No Scriven record in tx ${launchTxHash}.`);
+  await closeOne(k, launchTxHash, d);
+}
+
+async function keeper(dryRun: boolean): Promise<void> {
+  const k = dryRun ? null : await keeperWallet();
+  const p = k?.p ?? provider();
+  const ready = await closableVaults(p, await listDeployments(p));
+  if (ready.length === 0) return console.log("No vault has ended and is still open. Nothing to close.");
+  for (const l of ready) console.log(`Ready to close: ${l.id} (term ended ${new Date(l.deployment.terms.termEnd).toISOString()})`);
+  if (!k) return;
+  for (const l of ready) await closeOne(k, l.id, l.deployment);
+}
+
 async function main(): Promise<void> {
   const [command, arg] = process.argv.slice(2);
   switch (command) {
@@ -64,8 +106,13 @@ async function main(): Promise<void> {
     case "verify":
       if (!arg) throw new Error("usage: verify <launchTxHash>");
       return verify(arg);
+    case "close":
+      if (!arg) throw new Error("usage: close <launchTxHash>");
+      return close(arg);
+    case "keeper":
+      return keeper(arg === "--dry-run");
     default:
-      throw new Error(`Unknown command "${command}". Use: status | vaults | verify <launchTxHash>`);
+      throw new Error(`Unknown command "${command}". Use: status | vaults | verify | close | keeper [--dry-run]`);
   }
 }
 

@@ -542,6 +542,7 @@ export function Docs() {
               ]}
             />
             <Tip tone="warn">Deposits are locked until the term ends. Only fund what you are happy to leave in for the whole term.</Tip>
+            <Tip>Connect your wallet on the Cheque book to see every vault holding your deposit, your share, and what Close would refund you now.</Tip>
           </Section>
 
           <Section id="claim" title="Vote and claim" icon={Vote} lead="For the vault's DRep, during the term.">
@@ -560,7 +561,7 @@ export function Docs() {
             <Cards
               items={[
                 { icon: Scale, t: "Fair split", d: "What is left, minus about 1 ADA in fees, is split by how much each funder put in. Shares below 2 ADA go to the largest funder." },
-                { icon: HandCoins, t: "Closer's reward", d: "The closer gets the vault's script deposits back (about 8 to 10 tADA), so closing is worth someone's time." },
+                { icon: HandCoins, t: "Closer's reward", d: "The closer gets the vault's script deposits back (about 8 to 10 tADA), so closing is worth someone's time. A keeper can close every ended vault from the terminal in one command." },
                 { icon: Hourglass, t: "No deadline", d: "There is no rush. Funds wait safely in the vault until someone closes it." },
                 { icon: Receipt, t: "One transaction", d: "Every refund is paid in the same transaction that retires the vault. Nobody can skip a funder." },
               ]}
